@@ -1,0 +1,121 @@
+[build-system]
+requires = ["poetry-core>=1.0.0", "setuptools>=68.0.0", "wheel"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+name = "enterprise-lms"
+version = "2.5.0"
+description = "Enterprise-grade Learning Management System with SCORM, xAPI, Proctoring, and Predictive Analytics"
+authors = ["Aarav Sharma <aarav.sharma@lms-eng.internal>", "Priya Nair <priya.nair@lms-eng.internal>"]
+readme = "README.md"
+packages = [
+    { include = "analytics" },
+    { include = "assignments" },
+    { include = "attendance" },
+    { include = "audit" },
+    { include = "authentication" },
+    { include = "calendar_events" },
+    { include = "certificates" },
+    { include = "code_runner" },
+    { include = "competencies" },
+    { include = "compliance" },
+    { include = "config" },
+    { include = "core" },
+    { include = "courses" },
+    { include = "curriculum" },
+    { include = "dashboards" },
+    { include = "discussions" },
+    { include = "enrollment" },
+    { include = "examinations" },
+    { include = "gamification" },
+    { include = "grading" },
+    { include = "instructors" },
+    { include = "learning_paths" },
+    { include = "lessons" },
+    { include = "lti" },
+    { include = "materials" },
+    { include = "modules" },
+    { include = "notifications" },
+    { include = "permissions" },
+    { include = "plagiarism" },
+    { include = "proctoring" },
+    { include = "progress" },
+    { include = "question_bank" },
+    { include = "quizzes" },
+    { include = "reporting" },
+    { include = "reports" },
+    { include = "roles" },
+    { include = "routes" },
+    { include = "rubrics" },
+    { include = "scorm" },
+    { include = "search" },
+    { include = "settings" },
+    { include = "skills" },
+    { include = "students" },
+    { include = "submissions" },
+    { include = "timetables" },
+    { include = "transcripts" },
+    { include = "users" },
+    { include = "xapi" }
+]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+Flask = "^3.1.3"
+Flask-Login = "^0.6.3"
+Flask-SQLAlchemy = "^3.1.1"
+SQLAlchemy = "^2.0.52"
+Werkzeug = "^3.1.8"
+Jinja2 = "^3.1.6"
+MarkupSafe = "^3.0.3"
+itsdangerous = "^2.2.0"
+click = "^8.4.2"
+blinker = "^1.9.0"
+pydantic = "^2.13.4"
+reportlab = "^5.0.1"
+pillow = "^12.3.0"
+pandas = "^3.0.5"
+numpy = "^2.5.2"
+scikit-learn = "^1.9.0"
+scipy = "^1.18.1"
+openpyxl = "^3.1.5"
+python-dateutil = "^2.9.0"
+python-dotenv = "^1.0.0"
+PyYAML = "^6.0.3"
+requests = "^2.31.0"
+rich = "^13.7.0"
+dulwich = "^1.2.14"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.1.1"
+pytest-cov = "^7.1.0"
+coverage = "^7.16.0"
+
+[tool.poetry.scripts]
+lms = "manage:cli"
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --strict-markers"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+[tool.coverage.run]
+branch = true
+source = [
+    "core", "courses", "quizzes", "grading", "certificates",
+    "gamification", "analytics", "compliance", "scorm", "xapi"
+]
+omit = ["tests/*", "venv/*", ".git/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "pass"
+]
+show_missing = true
