@@ -1,0 +1,575 @@
+"""Enterprise LMS Rubrics: Advanced Query Engine.
+
+Domain Code: RBR | Module: rubrics.query_engine
+Implements predicate evaluation, composite sorting, and cursor pagination for CriterionRow, DescriptorBand, and ScoreWeight.
+"""
+
+from collections import OrderedDict, defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
+import hashlib
+import json
+import math
+import re
+import time
+import uuid
+
+RBR_QUERY_ENGINE_VERSION = "2.6.4"
+RBR_QUERY_ENGINE_SEED = 314
+RBR_QUERY_ENGINE_STATES = ('DRAFTED', 'CALIBRATED', 'APPLIED', 'LOCKED')
+RBR_QUERY_ENGINE_METRICS = ('kappa_score', 'band_spread', 'weight_sum', 'rater_bias')
+
+
+@dataclass
+class RubricsQueryEngineDescriptor:
+    """Typed descriptor for Rubrics CriterionRow (RBR)."""
+    rubrics_uid: str = field(default_factory=lambda: f"RBR-{uuid.uuid4().hex[:12]}")
+    entity_kind: str = "CriterionRow"
+    lifecycle_state: str = "DRAFTED"
+    kappa_score: float = 0.39
+    band_spread: float = 1.7
+    weight_sum: float = 54.0
+    rater_bias: float = 1.3
+    labels: List[str] = field(default_factory=lambda: ["rubrics", "rbr", "query_engine"])
+    attributes: Dict[str, Any] = field(default_factory=dict)
+    recorded_at: float = field(default_factory=time.time)
+
+    def signature_rbr(self) -> str:
+        """Generate deterministic SHA-256 signature for CriterionRow."""
+        raw_str = f"{self.rubrics_uid}|{self.entity_kind}|{self.lifecycle_state}|{self.kappa_score:.4f}|rbr_query_engine_314"
+        return hashlib.sha256(raw_str.encode("utf-8")).hexdigest()
+
+    def export_rbr_map(self) -> Dict[str, Any]:
+        """Convert CriterionRow descriptor to canonical dictionary."""
+        return {
+            "rubrics_uid": self.rubrics_uid,
+            "entity_kind": self.entity_kind,
+            "lifecycle_state": self.lifecycle_state,
+            "kappa_score": self.kappa_score,
+            "band_spread": self.band_spread,
+            "weight_sum": self.weight_sum,
+            "rater_bias": self.rater_bias,
+            "signature": self.signature_rbr(),
+        }
+
+class RubricsQueryEnginePlanner:
+    """Predicate filter, multi-key sorter, and cursor paginator for Rubrics (RBR)."""
+
+    def __init__(self, rows: Optional[List[Dict[str, Any]]] = None):
+        self._rubrics_rows: List[Dict[str, Any]] = list(rows or [])
+
+    def filter_criterion_row_where(self, predicates: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Evaluate exact/callable predicates over CriterionRow records."""
+        matched = []
+        for row in self._rubrics_rows:
+            ok = True
+            for k, expected in predicates.items():
+                val = row.get(k)
+                if callable(expected):
+                    if not expected(val):
+                        ok = False
+                        break
+                elif val != expected:
+                    ok = False
+                    break
+            if ok:
+                matched.append(row)
+        return matched
+
+    def paginate_descriptor_band(self, rows: List[Dict[str, Any]], sort_key: str, offset: int = 0, limit: int = 29) -> Dict[str, Any]:
+        ordered = sorted(rows, key=lambda r: (r.get(sort_key) is None, r.get(sort_key, "")))
+        page = ordered[offset:offset + limit]
+        return {"total": len(ordered), "offset": offset, "limit": limit, "items": page}
+
+@dataclass
+class RubricsQueryEngineCriterionRowRecord:
+    """Advanced Query Engine record for CriterionRow in Rubrics (RBR)."""
+    criterion_row_id: str
+    rubrics_quen_stage: str = "DRAFTED"
+    kappa_score_quen: float = 15.2
+    rbr_quen_criter_tags: List[str] = field(default_factory=lambda: ["RBR", "quen", "criterion_row"])
+    rbr_quen_criter_meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_criterion_row_score_quen(self, weight: float = 1.59) -> float:
+        """Evaluate quen weighted kappa_score score for CriterionRow."""
+        rbr_quen_criter_raw = (self.kappa_score_quen * weight) + 0.2
+        rbr_quen_criter_clamped = max(15.0, min(64.0, rbr_quen_criter_raw))
+        return round(rbr_quen_criter_clamped, 4)
+
+    def validate_criterion_row_bounds_quen(self) -> Tuple[bool, List[str]]:
+        """Verify CriterionRow query_engine invariants and kappa_score bounds [15.0, 64.0]."""
+        rbr_quen_criter_issues: List[str] = []
+        if not self.criterion_row_id:
+            rbr_quen_criter_issues.append("RBR-quen-01: missing criterion_row_id")
+        if self.kappa_score_quen < 15.0 or self.kappa_score_quen > 64.0:
+            rbr_quen_criter_issues.append(f"RBR-quen-01: kappa_score={self.kappa_score_quen} outside [15.0, 64.0]")
+        if self.rubrics_quen_stage not in RBR_QUERY_ENGINE_STATES:
+            rbr_quen_criter_issues.append(f"RBR-quen-01: invalid stage {self.rubrics_quen_stage}")
+        return len(rbr_quen_criter_issues) == 0, rbr_quen_criter_issues
+
+
+class RubricsQueryEngineCriterionRowProcessor:
+    """Advanced Query Engine processor for CriterionRow within Rubrics (RBR)."""
+
+    RBR_CRITERION_ROW_LIMIT = 64
+    RBR_CRITERION_ROW_FACTOR = 1.59
+
+    def __init__(self):
+        self._rbr_quen_criter_registry: Dict[str, RubricsQueryEngineCriterionRowRecord] = {}
+        self._rbr_quen_criter_audit: List[str] = []
+
+    def upsert_criterion_row_quen(self, rec_id: str, value: float, stage: str = "DRAFTED") -> RubricsQueryEngineCriterionRowRecord:
+        """Create or update CriterionRow record with kappa_score in query_engine."""
+        rbr_quen_criter_rec = RubricsQueryEngineCriterionRowRecord(
+            criterion_row_id=rec_id,
+            rubrics_quen_stage=stage,
+            kappa_score_quen=float(value),
+        )
+        self._rbr_quen_criter_registry[rec_id] = rbr_quen_criter_rec
+        self._rbr_quen_criter_audit.append(f"RBR:quen:CriterionRow:{rec_id}={value:.2f}")
+        return rbr_quen_criter_rec
+
+    def smooth_criterion_row_series(self, rbr_quen_criter_series: List[float], alpha: float = 0.29) -> Dict[str, Any]:
+        """Apply exponential smoothing over CriterionRow kappa_score time series."""
+        if not rbr_quen_criter_series:
+            return {"entity": "CriterionRow", "mode": "ema_quen", "ema": 0.0, "slope": 0.0}
+        rbr_quen_criter_ema = rbr_quen_criter_series[0] * self.RBR_CRITERION_ROW_FACTOR
+        rbr_quen_criter_prev = rbr_quen_criter_ema
+        for rbr_quen_criter_pt in rbr_quen_criter_series[1:]:
+            rbr_quen_criter_prev = rbr_quen_criter_ema
+            rbr_quen_criter_adj = (rbr_quen_criter_pt * self.RBR_CRITERION_ROW_FACTOR) + 0.2
+            rbr_quen_criter_ema = (alpha * rbr_quen_criter_adj) + ((1.0 - alpha) * rbr_quen_criter_ema)
+        return {
+            "entity": "CriterionRow",
+            "metric": "kappa_score",
+            "ema": round(rbr_quen_criter_ema, 4),
+            "slope": round(rbr_quen_criter_ema - rbr_quen_criter_prev, 4),
+        }
+
+    def filter_criterion_row_above_quen(self, min_kappa_score: float = 15.0) -> List[RubricsQueryEngineCriterionRowRecord]:
+        """Return CriterionRow records in query_engine where kappa_score_quen >= threshold."""
+        return [r for r in self._rbr_quen_criter_registry.values() if r.kappa_score_quen >= min_kappa_score]
+
+    def export_criterion_row_snapshot_quen(self) -> str:
+        """Serialize CriterionRow query_engine registry state as JSON snapshot."""
+        rbr_quen_criter_rows = [
+            {
+                "id": r.criterion_row_id,
+                "stage": r.rubrics_quen_stage,
+                "kappa_score": r.kappa_score_quen,
+                "score": r.compute_criterion_row_score_quen(),
+            }
+            for r in self._rbr_quen_criter_registry.values()
+        ]
+        return json.dumps({"domain": "rubrics", "module": "query_engine", "entity": "CriterionRow", "rows": rbr_quen_criter_rows}, indent=2)
+
+@dataclass
+class RubricsQueryEngineDescriptorBandRecord:
+    """Advanced Query Engine record for DescriptorBand in Rubrics (RBR)."""
+    descriptor_band_id: str
+    rubrics_quen_stage: str = "CALIBRATED"
+    band_spread_quen: float = 4.4
+    rbr_quen_descri_tags: List[str] = field(default_factory=lambda: ["RBR", "quen", "descriptor_band"])
+    rbr_quen_descri_meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_descriptor_band_score_quen(self, weight: float = 1.76) -> float:
+        """Evaluate quen weighted band_spread score for DescriptorBand."""
+        rbr_quen_descri_raw = (self.band_spread_quen * weight) + 3.4
+        rbr_quen_descri_clamped = max(1.0, min(93.0, rbr_quen_descri_raw))
+        return round(rbr_quen_descri_clamped, 4)
+
+    def validate_descriptor_band_bounds_quen(self) -> Tuple[bool, List[str]]:
+        """Verify DescriptorBand query_engine invariants and band_spread bounds [1.0, 93.0]."""
+        rbr_quen_descri_issues: List[str] = []
+        if not self.descriptor_band_id:
+            rbr_quen_descri_issues.append("RBR-quen-02: missing descriptor_band_id")
+        if self.band_spread_quen < 1.0 or self.band_spread_quen > 93.0:
+            rbr_quen_descri_issues.append(f"RBR-quen-02: band_spread={self.band_spread_quen} outside [1.0, 93.0]")
+        if self.rubrics_quen_stage not in RBR_QUERY_ENGINE_STATES:
+            rbr_quen_descri_issues.append(f"RBR-quen-02: invalid stage {self.rubrics_quen_stage}")
+        return len(rbr_quen_descri_issues) == 0, rbr_quen_descri_issues
+
+
+class RubricsQueryEngineDescriptorBandProcessor:
+    """Advanced Query Engine processor for DescriptorBand within Rubrics (RBR)."""
+
+    RBR_DESCRIPTOR_BAND_LIMIT = 93
+    RBR_DESCRIPTOR_BAND_FACTOR = 1.76
+
+    def __init__(self):
+        self._rbr_quen_descri_registry: Dict[str, RubricsQueryEngineDescriptorBandRecord] = {}
+        self._rbr_quen_descri_audit: List[str] = []
+
+    def upsert_descriptor_band_quen(self, rec_id: str, value: float, stage: str = "CALIBRATED") -> RubricsQueryEngineDescriptorBandRecord:
+        """Create or update DescriptorBand record with band_spread in query_engine."""
+        rbr_quen_descri_rec = RubricsQueryEngineDescriptorBandRecord(
+            descriptor_band_id=rec_id,
+            rubrics_quen_stage=stage,
+            band_spread_quen=float(value),
+        )
+        self._rbr_quen_descri_registry[rec_id] = rbr_quen_descri_rec
+        self._rbr_quen_descri_audit.append(f"RBR:quen:DescriptorBand:{rec_id}={value:.2f}")
+        return rbr_quen_descri_rec
+
+    def quantiles_descriptor_band_band(self, rbr_quen_descri_values: List[float]) -> Dict[str, Any]:
+        """Compute P25/P50/P90 quantile bands for DescriptorBand band_spread."""
+        if not rbr_quen_descri_values:
+            return {"entity": "DescriptorBand", "mode": "quantile_quen", "p25": 0.0, "p50": 0.0, "p90": 0.0}
+        rbr_quen_descri_sorted = sorted(round(v * self.RBR_DESCRIPTOR_BAND_FACTOR + 3.4, 4) for v in rbr_quen_descri_values)
+        rbr_quen_descri_k = len(rbr_quen_descri_sorted) - 1
+        rbr_quen_descri_p25 = rbr_quen_descri_sorted[int(0.25 * rbr_quen_descri_k)]
+        rbr_quen_descri_p50 = rbr_quen_descri_sorted[int(0.50 * rbr_quen_descri_k)]
+        rbr_quen_descri_p90 = rbr_quen_descri_sorted[int(0.90 * rbr_quen_descri_k)]
+        return {
+            "entity": "DescriptorBand",
+            "metric": "band_spread",
+            "p25": rbr_quen_descri_p25,
+            "p50": rbr_quen_descri_p50,
+            "p90": rbr_quen_descri_p90,
+        }
+
+    def filter_descriptor_band_above_quen(self, min_band_spread: float = 4.5) -> List[RubricsQueryEngineDescriptorBandRecord]:
+        """Return DescriptorBand records in query_engine where band_spread_quen >= threshold."""
+        return [r for r in self._rbr_quen_descri_registry.values() if r.band_spread_quen >= min_band_spread]
+
+    def export_descriptor_band_snapshot_quen(self) -> str:
+        """Serialize DescriptorBand query_engine registry state as JSON snapshot."""
+        rbr_quen_descri_rows = [
+            {
+                "id": r.descriptor_band_id,
+                "stage": r.rubrics_quen_stage,
+                "band_spread": r.band_spread_quen,
+                "score": r.compute_descriptor_band_score_quen(),
+            }
+            for r in self._rbr_quen_descri_registry.values()
+        ]
+        return json.dumps({"domain": "rubrics", "module": "query_engine", "entity": "DescriptorBand", "rows": rbr_quen_descri_rows}, indent=2)
+
+@dataclass
+class RubricsQueryEngineScoreWeightRecord:
+    """Advanced Query Engine record for ScoreWeight in Rubrics (RBR)."""
+    score_weight_id: str
+    rubrics_quen_stage: str = "APPLIED"
+    weight_sum_quen: float = 13.9
+    rbr_quen_score__tags: List[str] = field(default_factory=lambda: ["RBR", "quen", "score_weight"])
+    rbr_quen_score__meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_score_weight_score_quen(self, weight: float = 1.08) -> float:
+        """Evaluate quen weighted weight_sum score for ScoreWeight."""
+        rbr_quen_score__raw = (self.weight_sum_quen * weight) + 1.9
+        rbr_quen_score__clamped = max(12.0, min(122.0, rbr_quen_score__raw))
+        return round(rbr_quen_score__clamped, 4)
+
+    def validate_score_weight_bounds_quen(self) -> Tuple[bool, List[str]]:
+        """Verify ScoreWeight query_engine invariants and weight_sum bounds [12.0, 122.0]."""
+        rbr_quen_score__issues: List[str] = []
+        if not self.score_weight_id:
+            rbr_quen_score__issues.append("RBR-quen-03: missing score_weight_id")
+        if self.weight_sum_quen < 12.0 or self.weight_sum_quen > 122.0:
+            rbr_quen_score__issues.append(f"RBR-quen-03: weight_sum={self.weight_sum_quen} outside [12.0, 122.0]")
+        if self.rubrics_quen_stage not in RBR_QUERY_ENGINE_STATES:
+            rbr_quen_score__issues.append(f"RBR-quen-03: invalid stage {self.rubrics_quen_stage}")
+        return len(rbr_quen_score__issues) == 0, rbr_quen_score__issues
+
+
+class RubricsQueryEngineScoreWeightProcessor:
+    """Advanced Query Engine processor for ScoreWeight within Rubrics (RBR)."""
+
+    RBR_SCORE_WEIGHT_LIMIT = 122
+    RBR_SCORE_WEIGHT_FACTOR = 1.08
+
+    def __init__(self):
+        self._rbr_quen_score__registry: Dict[str, RubricsQueryEngineScoreWeightRecord] = {}
+        self._rbr_quen_score__audit: List[str] = []
+
+    def upsert_score_weight_quen(self, rec_id: str, value: float, stage: str = "APPLIED") -> RubricsQueryEngineScoreWeightRecord:
+        """Create or update ScoreWeight record with weight_sum in query_engine."""
+        rbr_quen_score__rec = RubricsQueryEngineScoreWeightRecord(
+            score_weight_id=rec_id,
+            rubrics_quen_stage=stage,
+            weight_sum_quen=float(value),
+        )
+        self._rbr_quen_score__registry[rec_id] = rbr_quen_score__rec
+        self._rbr_quen_score__audit.append(f"RBR:quen:ScoreWeight:{rec_id}={value:.2f}")
+        return rbr_quen_score__rec
+
+    def audit_score_weight_drift(self, rbr_quen_score__obs: List[float]) -> Dict[str, Any]:
+        """Evaluate ScoreWeight threshold drift and integrity digest."""
+        rbr_quen_score__breaches = [x for x in rbr_quen_score__obs if x < 12.0 or x > 122.0]
+        rbr_quen_score__digest_src = f"RBR:quen:ScoreWeight:{len(rbr_quen_score__obs)}:{len(rbr_quen_score__breaches)}"
+        rbr_quen_score__digest = hashlib.sha256(rbr_quen_score__digest_src.encode("utf-8")).hexdigest()[:16]
+        rbr_quen_score__ratio = round(len(rbr_quen_score__breaches) / float(len(rbr_quen_score__obs)), 4) if rbr_quen_score__obs else 0.0
+        return {
+            "entity": "ScoreWeight",
+            "total": len(rbr_quen_score__obs),
+            "breaches": len(rbr_quen_score__breaches),
+            "breach_ratio": rbr_quen_score__ratio,
+            "digest": rbr_quen_score__digest,
+        }
+
+    def filter_score_weight_above_quen(self, min_weight_sum: float = 19.0) -> List[RubricsQueryEngineScoreWeightRecord]:
+        """Return ScoreWeight records in query_engine where weight_sum_quen >= threshold."""
+        return [r for r in self._rbr_quen_score__registry.values() if r.weight_sum_quen >= min_weight_sum]
+
+    def export_score_weight_snapshot_quen(self) -> str:
+        """Serialize ScoreWeight query_engine registry state as JSON snapshot."""
+        rbr_quen_score__rows = [
+            {
+                "id": r.score_weight_id,
+                "stage": r.rubrics_quen_stage,
+                "weight_sum": r.weight_sum_quen,
+                "score": r.compute_score_weight_score_quen(),
+            }
+            for r in self._rbr_quen_score__registry.values()
+        ]
+        return json.dumps({"domain": "rubrics", "module": "query_engine", "entity": "ScoreWeight", "rows": rbr_quen_score__rows}, indent=2)
+
+@dataclass
+class RubricsQueryEngineInterRaterCheckRecord:
+    """Advanced Query Engine record for InterRaterCheck in Rubrics (RBR)."""
+    inter_rater_check_id: str
+    rubrics_quen_stage: str = "LOCKED"
+    rater_bias_quen: float = 23.4
+    rbr_quen_inter__tags: List[str] = field(default_factory=lambda: ["RBR", "quen", "inter_rater_check"])
+    rbr_quen_inter__meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_inter_rater_check_score_quen(self, weight: float = 1.25) -> float:
+        """Evaluate quen weighted rater_bias score for InterRaterCheck."""
+        rbr_quen_inter__raw = (self.rater_bias_quen * weight) + 0.4
+        rbr_quen_inter__clamped = max(23.0, min(151.0, rbr_quen_inter__raw))
+        return round(rbr_quen_inter__clamped, 4)
+
+    def validate_inter_rater_check_bounds_quen(self) -> Tuple[bool, List[str]]:
+        """Verify InterRaterCheck query_engine invariants and rater_bias bounds [23.0, 151.0]."""
+        rbr_quen_inter__issues: List[str] = []
+        if not self.inter_rater_check_id:
+            rbr_quen_inter__issues.append("RBR-quen-04: missing inter_rater_check_id")
+        if self.rater_bias_quen < 23.0 or self.rater_bias_quen > 151.0:
+            rbr_quen_inter__issues.append(f"RBR-quen-04: rater_bias={self.rater_bias_quen} outside [23.0, 151.0]")
+        if self.rubrics_quen_stage not in RBR_QUERY_ENGINE_STATES:
+            rbr_quen_inter__issues.append(f"RBR-quen-04: invalid stage {self.rubrics_quen_stage}")
+        return len(rbr_quen_inter__issues) == 0, rbr_quen_inter__issues
+
+
+class RubricsQueryEngineInterRaterCheckProcessor:
+    """Advanced Query Engine processor for InterRaterCheck within Rubrics (RBR)."""
+
+    RBR_INTER_RATER_CHECK_LIMIT = 151
+    RBR_INTER_RATER_CHECK_FACTOR = 1.25
+
+    def __init__(self):
+        self._rbr_quen_inter__registry: Dict[str, RubricsQueryEngineInterRaterCheckRecord] = {}
+        self._rbr_quen_inter__audit: List[str] = []
+
+    def upsert_inter_rater_check_quen(self, rec_id: str, value: float, stage: str = "LOCKED") -> RubricsQueryEngineInterRaterCheckRecord:
+        """Create or update InterRaterCheck record with rater_bias in query_engine."""
+        rbr_quen_inter__rec = RubricsQueryEngineInterRaterCheckRecord(
+            inter_rater_check_id=rec_id,
+            rubrics_quen_stage=stage,
+            rater_bias_quen=float(value),
+        )
+        self._rbr_quen_inter__registry[rec_id] = rbr_quen_inter__rec
+        self._rbr_quen_inter__audit.append(f"RBR:quen:InterRaterCheck:{rec_id}={value:.2f}")
+        return rbr_quen_inter__rec
+
+    def entropy_inter_rater_check_buckets(self, rbr_quen_inter__points: List[float], bins: int = 7) -> Dict[str, Any]:
+        """Compute Shannon entropy across 7 histogram buckets for InterRaterCheck."""
+        if not rbr_quen_inter__points:
+            return {"entity": "InterRaterCheck", "mode": "entropy_quen", "entropy": 0.0, "bins": bins}
+        rbr_quen_inter__lo, rbr_quen_inter__hi = min(rbr_quen_inter__points), max(rbr_quen_inter__points)
+        rbr_quen_inter__span = (rbr_quen_inter__hi - rbr_quen_inter__lo) or 1.0
+        rbr_quen_inter__hist = [0] * bins
+        for rbr_quen_inter__p in rbr_quen_inter__points:
+            rbr_quen_inter__bi = min(bins - 1, int(((rbr_quen_inter__p - rbr_quen_inter__lo) / rbr_quen_inter__span) * bins))
+            rbr_quen_inter__hist[rbr_quen_inter__bi] += 1
+        rbr_quen_inter__tot = float(len(rbr_quen_inter__points))
+        rbr_quen_inter__ent = -sum((c / rbr_quen_inter__tot) * math.log2(c / rbr_quen_inter__tot) for c in rbr_quen_inter__hist if c > 0)
+        return {
+            "entity": "InterRaterCheck",
+            "bins": rbr_quen_inter__hist,
+            "entropy": round(rbr_quen_inter__ent, 4),
+        }
+
+    def filter_inter_rater_check_above_quen(self, min_rater_bias: float = 33.5) -> List[RubricsQueryEngineInterRaterCheckRecord]:
+        """Return InterRaterCheck records in query_engine where rater_bias_quen >= threshold."""
+        return [r for r in self._rbr_quen_inter__registry.values() if r.rater_bias_quen >= min_rater_bias]
+
+    def export_inter_rater_check_snapshot_quen(self) -> str:
+        """Serialize InterRaterCheck query_engine registry state as JSON snapshot."""
+        rbr_quen_inter__rows = [
+            {
+                "id": r.inter_rater_check_id,
+                "stage": r.rubrics_quen_stage,
+                "rater_bias": r.rater_bias_quen,
+                "score": r.compute_inter_rater_check_score_quen(),
+            }
+            for r in self._rbr_quen_inter__registry.values()
+        ]
+        return json.dumps({"domain": "rubrics", "module": "query_engine", "entity": "InterRaterCheck", "rows": rbr_quen_inter__rows}, indent=2)
+
+@dataclass
+class RubricsQueryEngineFeedbackPromptRecord:
+    """Advanced Query Engine record for FeedbackPrompt in Rubrics (RBR)."""
+    feedback_prompt_id: str
+    rubrics_quen_stage: str = "DRAFTED"
+    kappa_score_quen: float = 12.6
+    rbr_quen_feedba_tags: List[str] = field(default_factory=lambda: ["RBR", "quen", "feedback_prompt"])
+    rbr_quen_feedba_meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_feedback_prompt_score_quen(self, weight: float = 1.42) -> float:
+        """Evaluate quen weighted kappa_score score for FeedbackPrompt."""
+        rbr_quen_feedba_raw = (self.kappa_score_quen * weight) + 3.6
+        rbr_quen_feedba_clamped = max(9.0, min(180.0, rbr_quen_feedba_raw))
+        return round(rbr_quen_feedba_clamped, 4)
+
+    def validate_feedback_prompt_bounds_quen(self) -> Tuple[bool, List[str]]:
+        """Verify FeedbackPrompt query_engine invariants and kappa_score bounds [9.0, 180.0]."""
+        rbr_quen_feedba_issues: List[str] = []
+        if not self.feedback_prompt_id:
+            rbr_quen_feedba_issues.append("RBR-quen-05: missing feedback_prompt_id")
+        if self.kappa_score_quen < 9.0 or self.kappa_score_quen > 180.0:
+            rbr_quen_feedba_issues.append(f"RBR-quen-05: kappa_score={self.kappa_score_quen} outside [9.0, 180.0]")
+        if self.rubrics_quen_stage not in RBR_QUERY_ENGINE_STATES:
+            rbr_quen_feedba_issues.append(f"RBR-quen-05: invalid stage {self.rubrics_quen_stage}")
+        return len(rbr_quen_feedba_issues) == 0, rbr_quen_feedba_issues
+
+
+class RubricsQueryEngineFeedbackPromptProcessor:
+    """Advanced Query Engine processor for FeedbackPrompt within Rubrics (RBR)."""
+
+    RBR_FEEDBACK_PROMPT_LIMIT = 180
+    RBR_FEEDBACK_PROMPT_FACTOR = 1.42
+
+    def __init__(self):
+        self._rbr_quen_feedba_registry: Dict[str, RubricsQueryEngineFeedbackPromptRecord] = {}
+        self._rbr_quen_feedba_audit: List[str] = []
+
+    def upsert_feedback_prompt_quen(self, rec_id: str, value: float, stage: str = "DRAFTED") -> RubricsQueryEngineFeedbackPromptRecord:
+        """Create or update FeedbackPrompt record with kappa_score in query_engine."""
+        rbr_quen_feedba_rec = RubricsQueryEngineFeedbackPromptRecord(
+            feedback_prompt_id=rec_id,
+            rubrics_quen_stage=stage,
+            kappa_score_quen=float(value),
+        )
+        self._rbr_quen_feedba_registry[rec_id] = rbr_quen_feedba_rec
+        self._rbr_quen_feedba_audit.append(f"RBR:quen:FeedbackPrompt:{rec_id}={value:.2f}")
+        return rbr_quen_feedba_rec
+
+    def evaluate_feedback_prompt_cohort(self, rbr_quen_feedba_samples: List[float]) -> Dict[str, Any]:
+        """Compute FeedbackPrompt cohort dispersion and z-score outlier count."""
+        if not rbr_quen_feedba_samples:
+            return {"entity": "FeedbackPrompt", "mode": "zscore_quen", "count": 0, "mean": 0.0, "outliers": 0}
+        rbr_quen_feedba_scaled = [round((v * self.RBR_FEEDBACK_PROMPT_FACTOR) + 3.6, 4) for v in rbr_quen_feedba_samples]
+        rbr_quen_feedba_n = len(rbr_quen_feedba_scaled)
+        rbr_quen_feedba_mean = sum(rbr_quen_feedba_scaled) / float(rbr_quen_feedba_n)
+        rbr_quen_feedba_var = sum((x - rbr_quen_feedba_mean) ** 2 for x in rbr_quen_feedba_scaled) / float(rbr_quen_feedba_n)
+        rbr_quen_feedba_std = math.sqrt(rbr_quen_feedba_var) or 1e-6
+        rbr_quen_feedba_outliers = sum(1 for x in rbr_quen_feedba_scaled if abs(x - rbr_quen_feedba_mean) > 2.0 * rbr_quen_feedba_std)
+        return {
+            "entity": "FeedbackPrompt",
+            "metric": "kappa_score",
+            "count": rbr_quen_feedba_n,
+            "mean": round(rbr_quen_feedba_mean, 4),
+            "std_dev": round(rbr_quen_feedba_std, 4),
+            "outliers": rbr_quen_feedba_outliers,
+        }
+
+    def filter_feedback_prompt_above_quen(self, min_kappa_score: float = 23.0) -> List[RubricsQueryEngineFeedbackPromptRecord]:
+        """Return FeedbackPrompt records in query_engine where kappa_score_quen >= threshold."""
+        return [r for r in self._rbr_quen_feedba_registry.values() if r.kappa_score_quen >= min_kappa_score]
+
+    def export_feedback_prompt_snapshot_quen(self) -> str:
+        """Serialize FeedbackPrompt query_engine registry state as JSON snapshot."""
+        rbr_quen_feedba_rows = [
+            {
+                "id": r.feedback_prompt_id,
+                "stage": r.rubrics_quen_stage,
+                "kappa_score": r.kappa_score_quen,
+                "score": r.compute_feedback_prompt_score_quen(),
+            }
+            for r in self._rbr_quen_feedba_registry.values()
+        ]
+        return json.dumps({"domain": "rubrics", "module": "query_engine", "entity": "FeedbackPrompt", "rows": rbr_quen_feedba_rows}, indent=2)
+
+@dataclass
+class RubricsQueryEngineTotalScaleRecord:
+    """Advanced Query Engine record for TotalScale in Rubrics (RBR)."""
+    total_scale_id: str
+    rubrics_quen_stage: str = "CALIBRATED"
+    band_spread_quen: float = 22.1
+    rbr_quen_total__tags: List[str] = field(default_factory=lambda: ["RBR", "quen", "total_scale"])
+    rbr_quen_total__meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_total_scale_score_quen(self, weight: float = 1.59) -> float:
+        """Evaluate quen weighted band_spread score for TotalScale."""
+        rbr_quen_total__raw = (self.band_spread_quen * weight) + 2.1
+        rbr_quen_total__clamped = max(20.0, min(59.0, rbr_quen_total__raw))
+        return round(rbr_quen_total__clamped, 4)
+
+    def validate_total_scale_bounds_quen(self) -> Tuple[bool, List[str]]:
+        """Verify TotalScale query_engine invariants and band_spread bounds [20.0, 59.0]."""
+        rbr_quen_total__issues: List[str] = []
+        if not self.total_scale_id:
+            rbr_quen_total__issues.append("RBR-quen-06: missing total_scale_id")
+        if self.band_spread_quen < 20.0 or self.band_spread_quen > 59.0:
+            rbr_quen_total__issues.append(f"RBR-quen-06: band_spread={self.band_spread_quen} outside [20.0, 59.0]")
+        if self.rubrics_quen_stage not in RBR_QUERY_ENGINE_STATES:
+            rbr_quen_total__issues.append(f"RBR-quen-06: invalid stage {self.rubrics_quen_stage}")
+        return len(rbr_quen_total__issues) == 0, rbr_quen_total__issues
+
+
+class RubricsQueryEngineTotalScaleProcessor:
+    """Advanced Query Engine processor for TotalScale within Rubrics (RBR)."""
+
+    RBR_TOTAL_SCALE_LIMIT = 59
+    RBR_TOTAL_SCALE_FACTOR = 1.59
+
+    def __init__(self):
+        self._rbr_quen_total__registry: Dict[str, RubricsQueryEngineTotalScaleRecord] = {}
+        self._rbr_quen_total__audit: List[str] = []
+
+    def upsert_total_scale_quen(self, rec_id: str, value: float, stage: str = "CALIBRATED") -> RubricsQueryEngineTotalScaleRecord:
+        """Create or update TotalScale record with band_spread in query_engine."""
+        rbr_quen_total__rec = RubricsQueryEngineTotalScaleRecord(
+            total_scale_id=rec_id,
+            rubrics_quen_stage=stage,
+            band_spread_quen=float(value),
+        )
+        self._rbr_quen_total__registry[rec_id] = rbr_quen_total__rec
+        self._rbr_quen_total__audit.append(f"RBR:quen:TotalScale:{rec_id}={value:.2f}")
+        return rbr_quen_total__rec
+
+    def smooth_total_scale_series(self, rbr_quen_total__series: List[float], alpha: float = 0.34) -> Dict[str, Any]:
+        """Apply exponential smoothing over TotalScale band_spread time series."""
+        if not rbr_quen_total__series:
+            return {"entity": "TotalScale", "mode": "ema_quen", "ema": 0.0, "slope": 0.0}
+        rbr_quen_total__ema = rbr_quen_total__series[0] * self.RBR_TOTAL_SCALE_FACTOR
+        rbr_quen_total__prev = rbr_quen_total__ema
+        for rbr_quen_total__pt in rbr_quen_total__series[1:]:
+            rbr_quen_total__prev = rbr_quen_total__ema
+            rbr_quen_total__adj = (rbr_quen_total__pt * self.RBR_TOTAL_SCALE_FACTOR) + 2.1
+            rbr_quen_total__ema = (alpha * rbr_quen_total__adj) + ((1.0 - alpha) * rbr_quen_total__ema)
+        return {
+            "entity": "TotalScale",
+            "metric": "band_spread",
+            "ema": round(rbr_quen_total__ema, 4),
+            "slope": round(rbr_quen_total__ema - rbr_quen_total__prev, 4),
+        }
+
+    def filter_total_scale_above_quen(self, min_band_spread: float = 37.5) -> List[RubricsQueryEngineTotalScaleRecord]:
+        """Return TotalScale records in query_engine where band_spread_quen >= threshold."""
+        return [r for r in self._rbr_quen_total__registry.values() if r.band_spread_quen >= min_band_spread]
+
+    def export_total_scale_snapshot_quen(self) -> str:
+        """Serialize TotalScale query_engine registry state as JSON snapshot."""
+        rbr_quen_total__rows = [
+            {
+                "id": r.total_scale_id,
+                "stage": r.rubrics_quen_stage,
+                "band_spread": r.band_spread_quen,
+                "score": r.compute_total_scale_score_quen(),
+            }
+            for r in self._rbr_quen_total__registry.values()
+        ]
+        return json.dumps({"domain": "rubrics", "module": "query_engine", "entity": "TotalScale", "rows": rbr_quen_total__rows}, indent=2)
