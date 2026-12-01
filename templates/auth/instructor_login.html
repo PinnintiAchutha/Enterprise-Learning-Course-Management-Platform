@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Faculty Sign In - Educate LMS{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    
+    <!-- Clean Tab Switcher -->
+    <div style="display: flex; gap: 0.35rem; margin-bottom: 1.5rem; background-color: var(--bg-surface-secondary); padding: 0.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+      <a href="{{ url_for('auth.admin_login') }}" style="flex: 1; text-align: center; padding: 0.45rem 0.25rem; border-radius: var(--radius-xs); font-weight: 500; font-size: 0.75rem; text-decoration: none; color: var(--text-secondary);">
+        Admin
+      </a>
+      <a href="{{ url_for('auth.instructor_login') }}" style="flex: 1; text-align: center; padding: 0.45rem 0.25rem; border-radius: var(--radius-xs); font-weight: 700; font-size: 0.75rem; text-decoration: none; background-color: var(--primary); color: #FFFFFF;">
+        Faculty
+      </a>
+      <a href="{{ url_for('auth.student_login') }}" style="flex: 1; text-align: center; padding: 0.45rem 0.25rem; border-radius: var(--radius-xs); font-weight: 500; font-size: 0.75rem; text-decoration: none; color: var(--text-secondary);">
+        Student
+      </a>
+    </div>
+
+    <div class="auth-header">
+      <div style="width: 40px; height: 40px; background-color: var(--primary-light); border: 1px solid var(--primary-border); border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; color: var(--primary); margin-bottom: 0.75rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+      <h1 class="auth-title">Faculty Portal Sign In</h1>
+      <p class="auth-subtitle">Course authoring, student grading queues, and class rosters</p>
+    </div>
+
+    <!-- Quick Demo Credentials -->
+    <div style="background-color: var(--bg-surface-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem; margin-bottom: 1.25rem; font-size: 0.75rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+        <span style="font-weight: 600; color: var(--text-primary);">Demo Faculty:</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="autofillInstructor()" style="padding: 2px 8px; font-size: 0.6875rem;">
+          Autofill
+        </button>
+      </div>
+      <div style="color: var(--text-secondary);"><code>dr_hopper</code> &bull; <code>instructorpassword123</code></div>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.instructor_login') }}">
+      <div class="form-group">
+        <label class="form-label form-label-req" for="inst-id">Faculty Username or Email</label>
+        <input type="text" id="inst-id" name="identifier" class="form-control" placeholder="dr_hopper or email" value="dr_hopper" required autofocus>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label form-label-req" for="inst-pwd">Password</label>
+        <input type="password" id="inst-pwd" name="password" class="form-control" placeholder="••••••••" value="instructorpassword123" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 0.5rem;">
+        Sign In as Faculty
+      </button>
+    </form>
+
+    <div style="text-align: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+      <a href="{{ url_for('auth.landing') }}" style="font-size: 0.8125rem; color: var(--text-muted);">&larr; Return to Portals</a>
+    </div>
+  </div>
+</div>
+
+<script>
+function autofillInstructor() {
+  document.getElementById('inst-id').value = 'dr_hopper';
+  document.getElementById('inst-pwd').value = 'instructorpassword123';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Sign In - Educate LMS{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    
+    <!-- Clean Tab Switcher -->
+    <div style="display: flex; gap: 0.35rem; margin-bottom: 1.5rem; background-color: var(--bg-surface-secondary); padding: 0.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+      <a href="{{ url_for('auth.admin_login') }}" style="flex: 1; text-align: center; padding: 0.45rem 0.25rem; border-radius: var(--radius-xs); font-weight: 700; font-size: 0.75rem; text-decoration: none; background-color: var(--primary); color: #FFFFFF;">
+        Admin
+      </a>
+      <a href="{{ url_for('auth.instructor_login') }}" style="flex: 1; text-align: center; padding: 0.45rem 0.25rem; border-radius: var(--radius-xs); font-weight: 500; font-size: 0.75rem; text-decoration: none; color: var(--text-secondary);">
+        Faculty
+      </a>
+      <a href="{{ url_for('auth.student_login') }}" style="flex: 1; text-align: center; padding: 0.45rem 0.25rem; border-radius: var(--radius-xs); font-weight: 500; font-size: 0.75rem; text-decoration: none; color: var(--text-secondary);">
+        Student
+      </a>
+    </div>
+
+    <div class="auth-header">
+      <div style="width: 40px; height: 40px; background-color: var(--primary-light); border: 1px solid var(--primary-border); border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; color: var(--primary); margin-bottom: 0.75rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h1 class="auth-title">Administrator Sign In</h1>
+      <p class="auth-subtitle">Platform governance, user management, and security controls</p>
+    </div>
+
+    <!-- Quick Demo Credentials -->
+    <div style="background-color: var(--bg-surface-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem; margin-bottom: 1.25rem; font-size: 0.75rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+        <span style="font-weight: 600; color: var(--text-primary);">Demo Administrator:</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="autofillAdmin()" style="padding: 2px 8px; font-size: 0.6875rem;">
+          Autofill
+        </button>
+      </div>
+      <div style="color: var(--text-secondary);"><code>admin</code> &bull; <code>adminpassword123</code></div>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.admin_login') }}">
+      <div class="form-group">
+        <label class="form-label form-label-req" for="admin-id">Username or Email</label>
+        <input type="text" id="admin-id" name="identifier" class="form-control" placeholder="admin or admin@lms.local" value="admin" required autofocus>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label form-label-req" for="admin-pwd">Password</label>
+        <input type="password" id="admin-pwd" name="password" class="form-control" placeholder="••••••••" value="adminpassword123" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 0.5rem;">
+        Sign In as Administrator
+      </button>
+    </form>
+
+    <div style="text-align: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+      <a href="{{ url_for('auth.landing') }}" style="font-size: 0.8125rem; color: var(--text-muted);">&larr; Return to Portals</a>
+    </div>
+  </div>
+</div>
+
+<script>
+function autofillAdmin() {
+  document.getElementById('admin-id').value = 'admin';
+  document.getElementById('admin-pwd').value = 'adminpassword123';
+}
+</script>
+{% endblock %}

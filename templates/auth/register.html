@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Student Registration - Enterprise LMS{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card" style="max-width: 480px;">
+    
+    <div class="auth-header">
+      <div style="width: 36px; height: 36px; background-color: var(--primary-light); border: 1px solid var(--primary-border); border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; color: var(--primary); margin-bottom: 0.75rem;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+      </div>
+      <h1 class="auth-title">Create Student Account</h1>
+      <p class="auth-subtitle">Enroll in institutional courses, access curriculum, and track your grades</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.register') }}">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label form-label-req">First Name</label>
+          <input type="text" name="first_name" class="form-control" placeholder="Alex" required autofocus>
+        </div>
+        <div class="form-group">
+          <label class="form-label form-label-req">Last Name</label>
+          <input type="text" name="last_name" class="form-control" placeholder="Morgan" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label form-label-req">Username</label>
+        <input type="text" name="username" class="form-control" placeholder="alex.morgan" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label form-label-req">Institutional Email</label>
+        <input type="email" name="email" class="form-control" placeholder="alex.morgan@university.edu" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label form-label-req">Program / Department</label>
+        <input type="text" name="major" class="form-control" placeholder="Computer Science &amp; AI" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label form-label-req">Password</label>
+        <input type="password" name="password" class="form-control" placeholder="Minimum 6 characters" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 0.5rem;">
+        Register Student Account
+      </button>
+    </form>
+
+    <div style="text-align: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); font-size: 0.8125rem;">
+      <a href="{{ url_for('auth.student_login') }}" style="color: var(--text-muted);">Already registered? <strong style="color: var(--primary);">Sign in to Student Portal &rarr;</strong></a>
+    </div>
+  </div>
+</div>
+{% endblock %}
