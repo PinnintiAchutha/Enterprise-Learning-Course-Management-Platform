@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Course Management - Faculty Portal{% endblock %}
+{% block page_breadcrumb %}Instructor Portal &bull; Course Catalog Management{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">My Authored Courses</h1>
+    <p class="page-subtitle">Curriculum syllabus authoring, quiz setup, gradebook administration, and attendance</p>
+  </div>
+  <a href="{{ url_for('instructor.create_course') }}" class="btn btn-primary btn-sm">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <span>Author New Course</span>
+  </a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Course Identification</th>
+          <th>Workflow Status</th>
+          <th>Enrollment</th>
+          <th>Pass Score</th>
+          <th style="text-align: right;">Course Controls</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in page_data.items %}
+          <tr>
+            <td>
+              <div style="font-weight: 600; color: var(--text-primary);">{{ c.code }}: {{ c.title }}</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">{{ c.category }} &bull; {{ c.difficulty }} &bull; {{ c.duration_hours }} Hours</div>
+            </td>
+            <td>
+              <span class="badge {% if c.status == 'published' %}badge-success{% elif c.status == 'approved' %}badge-primary{% elif c.status == 'pending_approval' %}badge-warning{% else %}badge-neutral{% endif %}">
+                {{ c.status | upper }}
+              </span>
+            </td>
+            <td><strong>{{ c.active_enrollment_count }}</strong> / {{ c.capacity }}</td>
+            <td>{{ c.passing_grade }}%</td>
+            <td style="text-align: right;">
+              <div style="display: inline-flex; gap: 0.35rem; flex-wrap: wrap;">
+                <a href="{{ url_for('instructor.curriculum', course_id=c.id) }}" class="btn btn-primary btn-sm">Curriculum</a>
+                <a href="{{ url_for('instructor.assignments', course_id=c.id) }}" class="btn btn-secondary btn-sm">Assignments</a>
+                <a href="{{ url_for('instructor.quizzes', course_id=c.id) }}" class="btn btn-secondary btn-sm">Quizzes</a>
+                <a href="{{ url_for('instructor.gradebook', course_id=c.id) }}" class="btn btn-secondary btn-sm">Gradebook</a>
+                
+                {% if c.status == 'draft' %}
+                  <form action="{{ url_for('instructor.submit_course', course_id=c.id) }}" method="POST" style="display:inline;">
+                    <button type="submit" class="btn btn-success btn-sm">Submit for Review</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if page_data.total_pages > 1 %}
+    <ul class="pagination">
+      {% for p in page_data.iter_pages() %}
+        {% if p %}
+          <li class="page-item {% if p == page_data.page %}active{% endif %}">
+            <a href="{{ url_for('instructor.courses', page=p) }}" class="page-link">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

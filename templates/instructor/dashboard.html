@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Faculty Dashboard - Educate LMS{% endblock %}
+
+{% block content %}
+<!-- Dashboard Welcome Section -->
+<div class="dashboard-welcome">
+  <h1 class="welcome-title">Instructor Dashboard</h1>
+  <div class="welcome-subtitle">Manage curriculum, review student submissions, and monitor class performance</div>
+</div>
+
+<!-- 4-Up Metric KPI Strip -->
+<div class="grid-4" style="margin-bottom: 1.5rem;">
+  <div class="kpi-card">
+    <div class="kpi-card-header">
+      <span class="kpi-title">Assigned Classes</span>
+      <div class="kpi-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value">{{ analytics.total_courses }}</div>
+    <div class="kpi-subtext">Active teaching courses</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-card-header">
+      <span class="kpi-title">Total Learners</span>
+      <div class="kpi-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value">{{ analytics.total_students }}</div>
+    <div class="kpi-subtext">Active enrolled students</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-card-header">
+      <span class="kpi-title">Grading Queue</span>
+      <div class="kpi-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value">{{ analytics.pending_assignments }}</div>
+    <div class="kpi-subtext">Submissions to evaluate</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-card-header">
+      <span class="kpi-title">Class Finish Rate</span>
+      <div class="kpi-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value">{{ analytics.completion_rate }}%</div>
+    <div class="kpi-subtext">Average completion percentage</div>
+  </div>
+</div>
+
+<!-- Course Management List -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">My Teaching Classes &amp; Courses</h2>
+      <div class="card-subtitle">Manage curriculum, assessments, gradebooks, and attendance</div>
+    </div>
+    <a href="{{ url_for('instructor.create_course') }}" class="btn btn-primary btn-sm">
+      + Create Course
+    </a>
+  </div>
+
+  {% if courses %}
+    <div class="card-body">
+      <div class="grid-3">
+        {% for c in courses %}
+          <div class="course-card">
+            <div class="course-card-body">
+              <div class="course-card-header">
+                <span class="badge badge-neutral">{{ c.code }}</span>
+                <span class="badge {% if c.status == 'published' %}badge-success{% elif c.status == 'approved' %}badge-primary{% elif c.status == 'pending_approval' %}badge-warning{% else %}badge-danger{% endif %}">
+                  {{ c.status | upper }}
+                </span>
+              </div>
+              <h3 class="course-card-title">{{ c.title }}</h3>
+              <p class="course-card-desc">{{ c.short_description | truncate(95) }}</p>
+            </div>
+            
+            <div class="course-card-footer">
+              <a href="{{ url_for('instructor.curriculum', course_id=c.id) }}" class="btn btn-primary btn-sm" style="flex: 1;">
+                Curriculum
+              </a>
+              <a href="{{ url_for('instructor.gradebook', course_id=c.id) }}" class="btn btn-secondary btn-sm">
+                Gradebook
+              </a>
+              <a href="{{ url_for('instructor.attendance', course_id=c.id) }}" class="btn btn-secondary btn-sm">
+                Attendance
+              </a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div style="padding: 3rem; text-align: center; color: var(--text-muted);">
+      <p style="margin-bottom: 1rem; font-size: 0.875rem;">No instructional courses have been created yet.</p>
+      <a href="{{ url_for('instructor.create_course') }}" class="btn btn-primary btn-sm">Create First Course</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
