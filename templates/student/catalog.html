@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Course Catalog - Enterprise LMS{% endblock %}
+{% block page_breadcrumb %}Student Portal &bull; Course Catalog{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Course Catalog</h1>
+    <p class="page-subtitle">Explore accredited curriculum in Software Engineering, Data Science, and Computer Systems</p>
+  </div>
+</div>
+
+<!-- Structured Filter Bar -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-body" style="padding: 1rem 1.25rem;">
+    <form method="GET" action="{{ url_for('student.catalog') }}" style="display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: flex-end;">
+      <div style="flex: 1; min-width: 220px;">
+        <label class="form-label" style="font-size: 0.75rem;">Search Curriculum</label>
+        <input type="text" name="q" class="form-control" placeholder="Search title, keywords, code..." value="{{ current_q }}">
+      </div>
+      <div style="min-width: 170px;">
+        <label class="form-label" style="font-size: 0.75rem;">Domain Category</label>
+        <select name="category" class="form-control">
+          <option value="">All Categories</option>
+          <option value="Computer Science" {% if current_cat == 'Computer Science' %}selected{% endif %}>Computer Science</option>
+          <option value="Data Science" {% if current_cat == 'Data Science' %}selected{% endif %}>Data Science &amp; AI</option>
+          <option value="Web Engineering" {% if current_cat == 'Web Engineering' %}selected{% endif %}>Web Engineering</option>
+          <option value="Cybersecurity" {% if current_cat == 'Cybersecurity' %}selected{% endif %}>Cybersecurity</option>
+        </select>
+      </div>
+      <div style="min-width: 150px;">
+        <label class="form-label" style="font-size: 0.75rem;">Difficulty Level</label>
+        <select name="difficulty" class="form-control">
+          <option value="">All Levels</option>
+          <option value="Beginner" {% if current_diff == 'Beginner' %}selected{% endif %}>Beginner</option>
+          <option value="Intermediate" {% if current_diff == 'Intermediate' %}selected{% endif %}>Intermediate</option>
+          <option value="Advanced" {% if current_diff == 'Advanced' %}selected{% endif %}>Advanced</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary" style="height: 36px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Filter</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Courses Grid -->
+<div class="grid-3">
+  {% for c in page_data.items %}
+    <div class="course-card">
+      <div class="course-card-body">
+        <div class="course-card-header">
+          <span class="badge badge-neutral">{{ c.code }}</span>
+          <span class="badge badge-info">{{ c.difficulty }}</span>
+        </div>
+        <h2 class="course-card-title">
+          <a href="{{ url_for('student.course_detail', slug=c.slug) }}" style="color: inherit;">{{ c.title }}</a>
+        </h2>
+        <p class="course-card-desc">
+          {{ c.short_description | truncate(110) }}
+        </p>
+
+        <div class="course-card-meta">
+          <span>Faculty: <strong>{{ c.instructor.user.full_name if c.instructor else 'Faculty Team' }}</strong></span>
+          <span><strong>{{ c.duration_hours }}</strong> Hours</span>
+        </div>
+      </div>
+
+      <div class="course-card-footer">
+        <a href="{{ url_for('student.course_detail', slug=c.slug) }}" class="btn btn-secondary btn-sm" style="flex: 1;">
+          Syllabus
+        </a>
+        <form action="{{ url_for('student.enroll', course_id=c.id) }}" method="POST" style="flex: 1;">
+          <button type="submit" class="btn btn-primary btn-sm" style="width: 100%;">
+            Enroll
+          </button>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <div style="grid-column: 1 / -1; padding: 3rem; text-align: center; color: var(--text-muted);">
+      <p style="font-size: 0.875rem;">No courses matched your current filter criteria.</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

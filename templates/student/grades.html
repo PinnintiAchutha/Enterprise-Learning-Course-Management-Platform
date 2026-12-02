@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Academic Gradebook - Student Portal{% endblock %}
+{% block page_breadcrumb %}Student Portal &bull; Academic Gradebook{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Academic Gradebook</h1>
+    <p class="page-subtitle">
+      Cumulative GPA: <strong style="color: var(--primary);">{{ profile.gpa }}</strong> &bull; 
+      Earned Credits: <strong style="color: var(--text-primary);">{{ profile.total_credits }}</strong> &bull; 
+      Standing: <strong style="color: var(--success);">{{ profile.academic_standing }}</strong>
+    </p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Course Evaluations &amp; GPA Breakdown</h2>
+    <span class="card-subtitle">Official Academic Record</span>
+  </div>
+  {% if grade_records %}
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Course &amp; Faculty</th>
+            <th>Assignments (40%)</th>
+            <th>Quizzes (40%)</th>
+            <th>Attendance (20%)</th>
+            <th>Weighted Total</th>
+            <th>Grade</th>
+            <th>GPA</th>
+            <th style="text-align: right;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in grade_records %}
+            <tr>
+              <td>
+                <div style="font-weight: 600; color: var(--text-primary);">{{ item.course.code }}: {{ item.course.title }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted);">{{ item.course.instructor.user.full_name if item.course.instructor else 'Faculty Team' }}</div>
+              </td>
+              <td>{{ item.grade.assignment_score }}%</td>
+              <td>{{ item.grade.quiz_score }}%</td>
+              <td>{{ item.grade.attendance_score }}%</td>
+              <td><strong style="color: var(--text-primary); font-size: 0.95rem;">{{ item.grade.total_weighted_score }}%</strong></td>
+              <td><span class="badge badge-primary">{{ item.grade.letter_grade }}</span></td>
+              <td><strong>{{ item.grade.gpa_value }}</strong></td>
+              <td style="text-align: right;">
+                {% if item.grade.is_passed %}
+                  <span class="badge badge-success">PASSED</span>
+                {% else %}
+                  <span class="badge badge-warning">IN PROGRESS</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div style="padding: 3rem; text-align: center; color: var(--text-muted);">
+      <p style="font-size: 0.875rem;">No academic grade records currently available for this term.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
