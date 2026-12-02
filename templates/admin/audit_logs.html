@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}System Audit Trail - Enterprise LMS{% endblock %}
+{% block page_breadcrumb %}Administration &bull; Security Audit Trail{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Security &amp; System Audit Logs</h1>
+    <p class="page-subtitle">Cryptographically sequenced audit trail of administrative, user lifecycle, and security operations</p>
+  </div>
+  <a href="{{ url_for('common.export_report', report_type='audit') }}" class="btn btn-secondary btn-sm">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <span>Export JSON Stream</span>
+  </a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Operation Action</th>
+          <th>Target Entity</th>
+          <th>Actor Account</th>
+          <th>Client IP</th>
+          <th style="text-align: right;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in page_data.items %}
+          <tr>
+            <td style="font-size: 0.75rem; font-family: var(--font-mono); color: var(--text-muted);">
+              {{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
+            </td>
+            <td><span class="badge badge-primary">{{ log.action }}</span></td>
+            <td><strong>{{ log.entity_type }}</strong> <span style="font-size: 0.75rem; color: var(--text-muted);">(#{{ log.entity_id or 'N/A' }})</span></td>
+            <td>{{ log.user.username if log.user else 'system.internal' }}</td>
+            <td style="font-family: var(--font-mono); font-size: 0.75rem;">{{ log.ip_address }}</td>
+            <td style="text-align: right;"><span class="badge badge-success">{{ log.status }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if page_data.total_pages > 1 %}
+    <ul class="pagination">
+      {% for p in page_data.iter_pages() %}
+        {% if p %}
+          <li class="page-item {% if p == page_data.page %}active{% endif %}">
+            <a href="{{ url_for('admin.audit_logs', page=p) }}" class="page-link">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}
