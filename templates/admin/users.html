@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}User Management - Enterprise LMS{% endblock %}
+{% block page_breadcrumb %}Administration &bull; User Accounts{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">User Management</h1>
+    <p class="page-subtitle">Provision, manage, and monitor platform accounts across all roles</p>
+  </div>
+  <a href="{{ url_for('admin.create_user') }}" class="btn btn-primary btn-sm">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <span>Provision New User</span>
+  </a>
+</div>
+
+<!-- Filters Bar -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-body" style="padding: 1rem 1.25rem;">
+    <form method="GET" action="{{ url_for('admin.users') }}" style="display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: flex-end;">
+      <div style="flex: 1; min-width: 200px;">
+        <label class="form-label" style="font-size: 0.75rem;">Search Accounts</label>
+        <input type="text" name="q" class="form-control" placeholder="Search name, username, or email..." value="{{ current_q }}">
+      </div>
+      <div style="min-width: 150px;">
+        <label class="form-label" style="font-size: 0.75rem;">Role Type</label>
+        <select name="role" class="form-control">
+          <option value="">All Roles</option>
+          {% for r in roles %}
+            <option value="{{ r.name }}" {% if current_role == r.name %}selected{% endif %}>{{ r.display_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="min-width: 130px;">
+        <label class="form-label" style="font-size: 0.75rem;">Account Status</label>
+        <select name="status" class="form-control">
+          <option value="">All Statuses</option>
+          <option value="active" {% if current_status == 'active' %}selected{% endif %}>Active</option>
+          <option value="suspended" {% if current_status == 'suspended' %}selected{% endif %}>Suspended</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary" style="height: 36px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Filter</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- User Table -->
+<div class="card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>User Profile</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Logins</th>
+          <th>Last Active</th>
+          <th style="text-align: right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in page_data.items %}
+          <tr>
+            <td>
+              <div style="font-weight: 600; color: var(--text-primary);">{{ u.full_name }}</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">@{{ u.username }} &bull; {{ u.email }}</div>
+            </td>
+            <td>
+              <span class="badge {% if u.role_name == 'admin' %}badge-danger{% elif u.role_name == 'instructor' %}badge-primary{% else %}badge-success{% endif %}">
+                {{ u.role_name | upper }}
+              </span>
+            </td>
+            <td>
+              <span class="badge {% if u.status == 'active' %}badge-success{% else %}badge-danger{% endif %}">
+                {{ u.status | upper }}
+              </span>
+            </td>
+            <td>{{ u.login_count }}</td>
+            <td style="font-size: 0.75rem; font-family: var(--font-mono);">
+              {{ u.last_login_at.strftime('%Y-%m-%d %H:%M') if u.last_login_at else 'Never' }}
+            </td>
+            <td style="text-align: right;">
+              <form action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}" method="POST" style="display: inline;">
+                <button type="submit" class="btn btn-sm {% if u.status == 'active' %}btn-secondary{% else %}btn-success{% endif %}">
+                  {% if u.status == 'active' %}Suspend{% else %}Activate{% endif %}
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if page_data.total_pages > 1 %}
+    <ul class="pagination">
+      {% for p in page_data.iter_pages() %}
+        {% if p %}
+          <li class="page-item {% if p == page_data.page %}active{% endif %}">
+            <a href="{{ url_for('admin.users', page=p, q=current_q, role=current_role, status=current_status) }}" class="page-link">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

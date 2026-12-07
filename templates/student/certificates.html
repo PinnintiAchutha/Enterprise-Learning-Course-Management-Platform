@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Certificates & Credentials - Student Portal{% endblock %}
+{% block page_breadcrumb %}Student Portal &bull; Verified Credentials{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Certificates &amp; Verified Credentials</h1>
+    <p class="page-subtitle">Accredited course completion certificates with verifiable cryptographic signatures</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  {% for item in cert_status %}
+    <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+      <div class="card-body" style="padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+          <span class="badge badge-neutral">{{ item.course.code }}</span>
+          {% if item.certificate %}
+            <span class="badge badge-success">ISSUED</span>
+          {% elif item.is_eligible %}
+            <span class="badge badge-warning">ELIGIBLE TO CLAIM</span>
+          {% else %}
+            <span class="badge badge-neutral">IN PROGRESS</span>
+          {% endif %}
+        </div>
+
+        <h2 style="font-size: 1.1rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem;">
+          {{ item.course.title }}
+        </h2>
+        <p style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 1rem;">
+          Faculty: {{ item.course.instructor.user.full_name if item.course.instructor else 'Department Faculty' }}
+        </p>
+
+        {% if item.certificate %}
+          <div style="background-color: var(--bg-surface-secondary); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.75rem; margin-bottom: 1rem; font-size: 0.75rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+              <span style="color: var(--text-muted);">Certificate Number:</span>
+              <strong style="color: var(--text-primary);">{{ item.certificate.certificate_number }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+              <span style="color: var(--text-muted);">Verification Code:</span>
+              <code style="font-family: var(--font-mono); color: var(--primary);">{{ item.certificate.verification_code }}</code>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span style="color: var(--text-muted);">Issue Date:</span>
+              <span>{{ item.certificate.issue_date.strftime('%B %d, %Y') }}</span>
+            </div>
+          </div>
+        {% else %}
+          <div style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 1rem; background-color: var(--bg-surface-secondary); padding: 0.65rem 0.85rem; border-radius: var(--radius-sm);">
+            Requirement: {{ item.reason }}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card-footer">
+        {% if item.certificate %}
+          <a href="{{ url_for('student.download_certificate', course_id=item.course.id) }}" class="btn btn-primary btn-sm" style="flex: 1;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Download PDF</span>
+          </a>
+          <a href="{{ url_for('common.verify_certificate', verification_code=item.certificate.verification_code) }}" class="btn btn-secondary btn-sm" target="_blank">
+            Verify
+          </a>
+        {% elif item.is_eligible %}
+          <form action="{{ url_for('student.generate_certificate', course_id=item.course.id) }}" method="POST" style="width: 100%;">
+            <button type="submit" class="btn btn-success btn-sm" style="width: 100%;">
+              <span>Generate Certificate (+500 XP)</span>
+            </button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('student.learn_course', course_id=item.course.id) }}" class="btn btn-secondary btn-sm" style="width: 100%;">
+            Continue Course Units &rarr;
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <div style="grid-column: 1 / -1; padding: 3rem; text-align: center; color: var(--text-muted);">
+      <p style="font-size: 0.875rem;">No course enrollments found for certificate tracking.</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

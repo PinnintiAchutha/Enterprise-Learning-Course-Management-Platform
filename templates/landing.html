@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Educate - Learning Management System Gateway{% endblock %}
+
+{% block content %}
+<div class="landing-hero">
+  <div style="margin-bottom: 2rem;">
+    <div style="margin-bottom: 0.5rem;">
+      <span class="hero-badge">EDUCATE LMS PLATFORM</span>
+    </div>
+    <h1 class="landing-title">Institutional Learning Management System</h1>
+    <p class="landing-subtitle">
+      Unified education and enterprise training portal. Please select your authorized role portal to authenticate into your workspace.
+    </p>
+  </div>
+  
+  <div class="portals-container">
+    
+    <!-- 1. ADMINISTRATOR PORTAL CARD -->
+    <div class="portal-card">
+      <div>
+        <div class="portal-icon-wrapper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <h2 class="portal-name">Administrator Portal</h2>
+        <p class="portal-desc">
+          Platform governance, user provisioning, course approvals, platform security settings, and compliance audit logs.
+        </p>
+      </div>
+      
+      <div>
+        <div class="portal-creds">
+          <span>Demo:</span>
+          <code>admin / adminpassword123</code>
+        </div>
+        <a href="{{ url_for('auth.admin_login') }}" class="btn btn-outline-primary portal-btn">
+          <span>Sign In as Admin</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- 2. FACULTY & INSTRUCTOR PORTAL CARD -->
+    <div class="portal-card">
+      <div>
+        <div class="portal-icon-wrapper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <h2 class="portal-name">Faculty Portal</h2>
+        <p class="portal-desc">
+          Course curriculum authoring, student grading queues, class rosters, interactive quizzes, and attendance tracking.
+        </p>
+      </div>
+      
+      <div>
+        <div class="portal-creds">
+          <span>Demo:</span>
+          <code>dr_hopper / instructorpassword123</code>
+        </div>
+        <a href="{{ url_for('auth.instructor_login') }}" class="btn btn-primary portal-btn">
+          <span>Sign In as Faculty</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- 3. STUDENT LEARNING PORTAL CARD -->
+    <div class="portal-card">
+      <div>
+        <div class="portal-icon-wrapper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </div>
+        <h2 class="portal-name">Student Portal</h2>
+        <p class="portal-desc">
+          Interactive course player, assignment submissions, class schedules, gradebook standing, and verifiable certificates.
+        </p>
+      </div>
+      
+      <div>
+        <div class="portal-creds">
+          <span>Demo:</span>
+          <code>student_alex / studentpassword123</code>
+        </div>
+        <a href="{{ url_for('auth.student_login') }}" class="btn btn-primary portal-btn">
+          <span>Sign In as Student</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+        <div style="text-align: center; margin-top: 0.75rem;">
+          <a href="{{ url_for('auth.register') }}" style="font-size: 0.8125rem; color: var(--text-muted);">New student? Register an account &rarr;</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color); font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; justify-content: center; gap: 1.5rem; flex-wrap: wrap;">
+    <span>🛡️ FERPA &amp; GDPR Compliant</span>
+    <span>⚡ LTI 1.3 Advantage Tool</span>
+    <span>📦 SCORM 1.2 &amp; 2004 / xAPI Support</span>
+    <span>🔒 Role-Based Access Control</span>
+  </div>
+</div>
+{% endblock %}

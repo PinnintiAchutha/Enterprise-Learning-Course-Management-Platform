@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard - Educate LMS{% endblock %}
+
+{% block content %}
+<!-- Dashboard Welcome Section -->
+<div class="dashboard-welcome">
+  <h1 class="welcome-title">Hello {{ session_user_name }} 👋</h1>
+  <div class="welcome-subtitle">Let's learn something new today!</div>
+</div>
+
+<!-- Grid Row 1: Recent Enrolled Course, Your Resources, Calendar -->
+<div class="grid-3" style="margin-bottom: 1.5rem;">
+  
+  <!-- 1. Recent Enrolled Course -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div class="card-header">
+      <h2 class="card-title">Recent Enrolled Course</h2>
+      <a href="{{ url_for('student.catalog') }}" class="btn btn-outline-primary btn-sm">Explore</a>
+    </div>
+    <div class="card-body">
+      {% if enrollments and enrollments[0] %}
+        {% set top_course = enrollments[0] %}
+        <div style="display: flex; align-items: flex-start; gap: 0.85rem; margin-bottom: 1rem;">
+          <div style="width: 44px; height: 44px; border-radius: var(--radius-sm); background-color: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+          </div>
+          <div>
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">{{ top_course.course.title }}</h3>
+            <div style="font-size: 0.8125rem; color: var(--text-secondary); margin-top: 0.15rem;">
+              {{ top_course.course.instructor.user.full_name if top_course.course.instructor else 'Faculty Team' }}
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 0.35rem;">
+            <span style="color: var(--text-secondary); font-weight: 500;">Course Progress</span>
+            <strong style="color: var(--primary);">{{ top_course.progress_percentage }}%</strong>
+          </div>
+          <div class="progress-container">
+            <div class="progress-bar" style="width: {{ top_course.progress_percentage }}%;"></div>
+          </div>
+        </div>
+
+        <a href="{{ url_for('student.learn_course', course_id=top_course.course.id) }}" class="btn btn-primary" style="width: 100%;">
+          Continue Course &rarr;
+        </a>
+      {% else %}
+        <div style="text-align: center; padding: 1.5rem 0; color: var(--text-muted);">
+          <p style="font-size: 0.875rem; margin-bottom: 0.75rem;">No active course enrollments yet.</p>
+          <a href="{{ url_for('student.catalog') }}" class="btn btn-primary btn-sm">Browse Catalog</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 2. Your Resources & Stats -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div class="card-header">
+      <h2 class="card-title">Your Resources</h2>
+      <span class="badge badge-primary">Level {{ analytics.level }}</span>
+    </div>
+    <div class="card-body">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-bottom: 1rem;">
+        <div style="background-color: var(--bg-surface-secondary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">XP Points</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-top: 0.2rem;">{{ analytics.xp }}</div>
+        </div>
+        <div style="background-color: var(--bg-surface-secondary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">Study Streak</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-top: 0.2rem;">{{ analytics.streak }} Days</div>
+        </div>
+        <div style="background-color: var(--bg-surface-secondary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">Completed</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-top: 0.2rem;">{{ analytics.completed_courses }} Courses</div>
+        </div>
+        <div style="background-color: var(--bg-surface-secondary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">Certificates</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-top: 0.2rem;">{{ analytics.certificates_count }} Issued</div>
+        </div>
+      </div>
+      <a href="{{ url_for('student.certificates') }}" class="btn btn-secondary btn-sm" style="width: 100%;">
+        View All Certificates
+      </a>
+    </div>
+  </div>
+
+  <!-- 3. Mini Calendar Widget -->
+  <div class="card calendar-widget">
+    <div class="card-header">
+      <h2 class="card-title">Schedule Calendar</h2>
+      <a href="{{ url_for('common.calendar_view') }}" class="btn btn-outline-primary btn-sm">Full View</a>
+    </div>
+    <div class="card-body" style="padding: 1rem 1.25rem;">
+      <div class="calendar-header">
+        <span class="calendar-month">September 2026</span>
+        <div style="display: flex; gap: 0.25rem;">
+          <button class="calendar-nav-btn">&lt;</button>
+          <button class="calendar-nav-btn">&gt;</button>
+        </div>
+      </div>
+      <div class="calendar-grid">
+        <div class="calendar-day-label">Su</div>
+        <div class="calendar-day-label">Mo</div>
+        <div class="calendar-day-label">Tu</div>
+        <div class="calendar-day-label">We</div>
+        <div class="calendar-day-label">Th</div>
+        <div class="calendar-day-label">Fr</div>
+        <div class="calendar-day-label">Sa</div>
+
+        <div class="calendar-date muted">30</div>
+        <div class="calendar-date muted">31</div>
+        <div class="calendar-date">1</div>
+        <div class="calendar-date">2</div>
+        <div class="calendar-date">3</div>
+        <div class="calendar-date">4</div>
+        <div class="calendar-date">5</div>
+        <div class="calendar-date">6</div>
+        <div class="calendar-date">7</div>
+        <div class="calendar-date">8</div>
+        <div class="calendar-date">9</div>
+        <div class="calendar-date">10</div>
+        <div class="calendar-date">11</div>
+        <div class="calendar-date active">12</div>
+        <div class="calendar-date">13</div>
+        <div class="calendar-date">14</div>
+        <div class="calendar-date">15</div>
+        <div class="calendar-date">16</div>
+        <div class="calendar-date">17</div>
+        <div class="calendar-date">18</div>
+        <div class="calendar-date">19</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Grid Row 2: Hours Spent, Performance, To Do List -->
+<div class="grid-3" style="margin-bottom: 1.5rem;">
+  
+  <!-- 1. Hours Spent Chart -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Hours Spent</h2>
+      <span class="badge badge-primary">28.5 hrs this week</span>
+    </div>
+    <div class="card-body">
+      <div class="hours-chart-container">
+        <div class="hours-bar-col">
+          <div class="hours-bar subtle" style="height: 45%;"></div>
+          <span class="hours-bar-label">Mon</span>
+        </div>
+        <div class="hours-bar-col">
+          <div class="hours-bar" style="height: 70%;"></div>
+          <span class="hours-bar-label">Tue</span>
+        </div>
+        <div class="hours-bar-col">
+          <div class="hours-bar subtle" style="height: 55%;"></div>
+          <span class="hours-bar-label">Wed</span>
+        </div>
+        <div class="hours-bar-col">
+          <div class="hours-bar" style="height: 85%;"></div>
+          <span class="hours-bar-label">Thu</span>
+        </div>
+        <div class="hours-bar-col">
+          <div class="hours-bar" style="height: 60%;"></div>
+          <span class="hours-bar-label">Fri</span>
+        </div>
+        <div class="hours-bar-col">
+          <div class="hours-bar" style="height: 90%;"></div>
+          <span class="hours-bar-label">Sat</span>
+        </div>
+        <div class="hours-bar-col">
+          <div class="hours-bar subtle" style="height: 40%;"></div>
+          <span class="hours-bar-label">Sun</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Academic Performance -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div class="card-header">
+      <h2 class="card-title">Academic Performance</h2>
+      <a href="{{ url_for('student.grades') }}" class="btn btn-outline-primary btn-sm">Gradebook</a>
+    </div>
+    <div class="card-body" style="text-align: center;">
+      <div style="width: 100px; height: 100px; border-radius: var(--radius-full); border: 8px solid var(--primary-light); border-top-color: var(--primary); margin: 0 auto 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+        <span style="font-size: 1.4rem; font-weight: 800; color: var(--primary);">{{ analytics.gpa }}</span>
+        <span style="font-size: 0.625rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">GPA</span>
+      </div>
+      <div style="font-size: 0.8125rem; color: var(--text-secondary);">
+        Academic Standing: <strong style="color: var(--primary);">Dean's Honors Scholar</strong>
+      </div>
+      <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+        Average Assignment Score: 94.2%
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. To Do Checklist -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">To Do List</h2>
+      <a href="{{ url_for('student.assignments') }}" class="btn btn-outline-primary btn-sm">Assignments</a>
+    </div>
+    <div class="card-body">
+      <ul class="todo-list">
+        <li class="todo-item">
+          <input type="checkbox" class="todo-checkbox" id="task1">
+          <div class="todo-content">
+            <label for="task1" class="todo-title">Submit Cloud Architecture Homework #4</label>
+            <div class="todo-due">Due Tomorrow, 11:59 PM</div>
+          </div>
+        </li>
+        <li class="todo-item">
+          <input type="checkbox" class="todo-checkbox" id="task2">
+          <div class="todo-content">
+            <label for="task2" class="todo-title">Complete Unit 3 Knowledge Check Quiz</label>
+            <div class="todo-due">Due in 3 days</div>
+          </div>
+        </li>
+        <li class="todo-item completed">
+          <input type="checkbox" class="todo-checkbox" id="task3" checked>
+          <div class="todo-content">
+            <label for="task3" class="todo-title">Read Database Indexing Lecture Notes</label>
+            <div class="todo-due" style="color: var(--primary);">Completed</div>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<!-- Grid Row 3: Recent Enrolled Classes & Upcoming Lesson -->
+<div class="grid-2-1">
+  
+  <!-- 1. Enrolled Classes List Cards -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Enrolled Classes</h2>
+      <a href="{{ url_for('student.catalog') }}" class="btn btn-secondary btn-sm">All Courses</a>
+    </div>
+    <div class="card-body">
+      {% if enrollments %}
+        <div class="classes-list">
+          {% for e in enrollments %}
+            <div class="class-item">
+              <div class="class-item-left">
+                <div class="class-item-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+                </div>
+                <div>
+                  <div style="font-weight: 700; color: var(--text-primary); font-size: 0.9375rem;">{{ e.course.title }}</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.15rem;">
+                    {{ e.course.code }} &bull; {{ e.course.instructor.user.full_name if e.course.instructor else 'Faculty' }} &bull; {{ e.course.duration_hours }} Hours
+                  </div>
+                </div>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 1rem;">
+                <div style="text-align: right;">
+                  <span class="badge badge-primary">{{ e.progress_percentage }}% Completed</span>
+                </div>
+                <a href="{{ url_for('student.learn_course', course_id=e.course.id) }}" class="btn btn-primary btn-sm">
+                  Continue
+                </a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="text-align: center; color: var(--text-muted); padding: 2rem 0;">No active classes found.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 2. Upcoming Lesson -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div class="card-header">
+      <h2 class="card-title">Upcoming Lesson</h2>
+      <span class="badge badge-primary">LIVE SOON</span>
+    </div>
+    <div class="card-body">
+      <div style="width: 44px; height: 44px; border-radius: var(--radius-sm); background-color: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; margin-bottom: 0.85rem;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+      </div>
+      <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+        Advanced Distributed Systems Architecture
+      </h3>
+      <p style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 1rem;">
+        Dr. Hopper &bull; Today at 3:00 PM (45 mins)
+      </p>
+      <a href="{{ url_for('student.catalog') }}" class="btn btn-primary" style="width: 100%;">
+        Join Interactive Class
+      </a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
