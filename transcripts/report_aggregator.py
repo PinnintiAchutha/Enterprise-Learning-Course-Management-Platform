@@ -1,0 +1,576 @@
+"""Enterprise LMS Transcripts: Analytical Report Aggregator.
+
+Domain Code: TRN | Module: transcripts.report_aggregator
+Implements quantile statistics, windowed rollups, and KPI summarization for OfficialRecord, TermBlock, and GpaAccumulator.
+"""
+
+from collections import OrderedDict, defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
+import hashlib
+import json
+import math
+import re
+import time
+import uuid
+
+TRN_REPORT_AGGREGATOR_VERSION = "2.6.5"
+TRN_REPORT_AGGREGATOR_SEED = 395
+TRN_REPORT_AGGREGATOR_STATES = ('COMPILED', 'VERIFIED', 'SEALED', 'ISSUED')
+TRN_REPORT_AGGREGATOR_METRICS = ('total_credits', 'quality_pts', 'cum_gpa', 'seal_entropy')
+
+
+@dataclass
+class TranscriptsReportAggregatorDescriptor:
+    """Typed descriptor for Transcripts OfficialRecord (TRN)."""
+    transcripts_uid: str = field(default_factory=lambda: f"TRN-{uuid.uuid4().hex[:12]}")
+    entity_kind: str = "OfficialRecord"
+    lifecycle_state: str = "COMPILED"
+    total_credits: float = 0.7
+    quality_pts: float = 1.25
+    cum_gpa: float = 45.0
+    seal_entropy: float = 0.9
+    labels: List[str] = field(default_factory=lambda: ["transcripts", "trn", "report_aggregator"])
+    attributes: Dict[str, Any] = field(default_factory=dict)
+    recorded_at: float = field(default_factory=time.time)
+
+    def signature_trn(self) -> str:
+        """Generate deterministic SHA-256 signature for OfficialRecord."""
+        raw_str = f"{self.transcripts_uid}|{self.entity_kind}|{self.lifecycle_state}|{self.total_credits:.4f}|trn_report_aggregator_395"
+        return hashlib.sha256(raw_str.encode("utf-8")).hexdigest()
+
+    def export_trn_map(self) -> Dict[str, Any]:
+        """Convert OfficialRecord descriptor to canonical dictionary."""
+        return {
+            "transcripts_uid": self.transcripts_uid,
+            "entity_kind": self.entity_kind,
+            "lifecycle_state": self.lifecycle_state,
+            "total_credits": self.total_credits,
+            "quality_pts": self.quality_pts,
+            "cum_gpa": self.cum_gpa,
+            "seal_entropy": self.seal_entropy,
+            "signature": self.signature_trn(),
+        }
+
+class TranscriptsReportAggregatorService:
+    """Specialized Analytical Report Aggregator controller for Transcripts (TRN)."""
+
+    def __init__(self, capacity: int = 495):
+        self.capacity = capacity
+        self._transcripts_report_aggregator_items: Dict[str, TranscriptsReportAggregatorDescriptor] = {}
+        self._transcripts_report_aggregator_events: List[str] = []
+
+    def register_official_record_trn(self, item: TranscriptsReportAggregatorDescriptor) -> TranscriptsReportAggregatorDescriptor:
+        """Register OfficialRecord descriptor inside Transcripts report_aggregator."""
+        uid = item.transcripts_uid
+        self._transcripts_report_aggregator_items[uid] = item
+        self._transcripts_report_aggregator_events.append(f"TRN:REPORT_AGGREGATOR:REG:{uid}")
+        return item
+
+    def summarize_term_block_trn(self) -> Dict[str, Any]:
+        """Summarize total_credits and quality_pts across registered TermBlock records."""
+        items = list(self._transcripts_report_aggregator_items.values())
+        if not items:
+            return {"domain": "transcripts", "archetype": "report_aggregator", "count": 0, "total_credits_avg": 0.0}
+        avg_m0 = sum(getattr(it, "total_credits", 0.0) for it in items) / len(items)
+        avg_m1 = sum(getattr(it, "quality_pts", 0.0) for it in items) / len(items)
+        return {
+            "domain": "transcripts",
+            "archetype": "report_aggregator",
+            "count": len(items),
+            "total_credits_avg": round(avg_m0, 4),
+            "quality_pts_avg": round(avg_m1, 4),
+        }
+
+@dataclass
+class TranscriptsReportAggregatorOfficialRecordRecord:
+    """Analytical Report Aggregator record for OfficialRecord in Transcripts (TRN)."""
+    official_record_id: str
+    transcripts_reag_stage: str = "COMPILED"
+    total_credits_reag: float = 22.0
+    trn_reag_offici_tags: List[str] = field(default_factory=lambda: ["TRN", "reag", "official_record"])
+    trn_reag_offici_meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_official_record_score_reag(self, weight: float = 1.55) -> float:
+        """Evaluate reag weighted total_credits score for OfficialRecord."""
+        trn_reag_offici_raw = (self.total_credits_reag * weight) + 1.0
+        trn_reag_offici_clamped = max(21.0, min(145.0, trn_reag_offici_raw))
+        return round(trn_reag_offici_clamped, 4)
+
+    def validate_official_record_bounds_reag(self) -> Tuple[bool, List[str]]:
+        """Verify OfficialRecord report_aggregator invariants and total_credits bounds [21.0, 145.0]."""
+        trn_reag_offici_issues: List[str] = []
+        if not self.official_record_id:
+            trn_reag_offici_issues.append("TRN-reag-01: missing official_record_id")
+        if self.total_credits_reag < 21.0 or self.total_credits_reag > 145.0:
+            trn_reag_offici_issues.append(f"TRN-reag-01: total_credits={self.total_credits_reag} outside [21.0, 145.0]")
+        if self.transcripts_reag_stage not in TRN_REPORT_AGGREGATOR_STATES:
+            trn_reag_offici_issues.append(f"TRN-reag-01: invalid stage {self.transcripts_reag_stage}")
+        return len(trn_reag_offici_issues) == 0, trn_reag_offici_issues
+
+
+class TranscriptsReportAggregatorOfficialRecordProcessor:
+    """Analytical Report Aggregator processor for OfficialRecord within Transcripts (TRN)."""
+
+    TRN_OFFICIAL_RECORD_LIMIT = 145
+    TRN_OFFICIAL_RECORD_FACTOR = 1.55
+
+    def __init__(self):
+        self._trn_reag_offici_registry: Dict[str, TranscriptsReportAggregatorOfficialRecordRecord] = {}
+        self._trn_reag_offici_audit: List[str] = []
+
+    def upsert_official_record_reag(self, rec_id: str, value: float, stage: str = "COMPILED") -> TranscriptsReportAggregatorOfficialRecordRecord:
+        """Create or update OfficialRecord record with total_credits in report_aggregator."""
+        trn_reag_offici_rec = TranscriptsReportAggregatorOfficialRecordRecord(
+            official_record_id=rec_id,
+            transcripts_reag_stage=stage,
+            total_credits_reag=float(value),
+        )
+        self._trn_reag_offici_registry[rec_id] = trn_reag_offici_rec
+        self._trn_reag_offici_audit.append(f"TRN:reag:OfficialRecord:{rec_id}={value:.2f}")
+        return trn_reag_offici_rec
+
+    def smooth_official_record_series(self, trn_reag_offici_series: List[float], alpha: float = 0.5) -> Dict[str, Any]:
+        """Apply exponential smoothing over OfficialRecord total_credits time series."""
+        if not trn_reag_offici_series:
+            return {"entity": "OfficialRecord", "mode": "ema_reag", "ema": 0.0, "slope": 0.0}
+        trn_reag_offici_ema = trn_reag_offici_series[0] * self.TRN_OFFICIAL_RECORD_FACTOR
+        trn_reag_offici_prev = trn_reag_offici_ema
+        for trn_reag_offici_pt in trn_reag_offici_series[1:]:
+            trn_reag_offici_prev = trn_reag_offici_ema
+            trn_reag_offici_adj = (trn_reag_offici_pt * self.TRN_OFFICIAL_RECORD_FACTOR) + 1.0
+            trn_reag_offici_ema = (alpha * trn_reag_offici_adj) + ((1.0 - alpha) * trn_reag_offici_ema)
+        return {
+            "entity": "OfficialRecord",
+            "metric": "total_credits",
+            "ema": round(trn_reag_offici_ema, 4),
+            "slope": round(trn_reag_offici_ema - trn_reag_offici_prev, 4),
+        }
+
+    def filter_official_record_above_reag(self, min_total_credits: float = 21.0) -> List[TranscriptsReportAggregatorOfficialRecordRecord]:
+        """Return OfficialRecord records in report_aggregator where total_credits_reag >= threshold."""
+        return [r for r in self._trn_reag_offici_registry.values() if r.total_credits_reag >= min_total_credits]
+
+    def export_official_record_snapshot_reag(self) -> str:
+        """Serialize OfficialRecord report_aggregator registry state as JSON snapshot."""
+        trn_reag_offici_rows = [
+            {
+                "id": r.official_record_id,
+                "stage": r.transcripts_reag_stage,
+                "total_credits": r.total_credits_reag,
+                "score": r.compute_official_record_score_reag(),
+            }
+            for r in self._trn_reag_offici_registry.values()
+        ]
+        return json.dumps({"domain": "transcripts", "module": "report_aggregator", "entity": "OfficialRecord", "rows": trn_reag_offici_rows}, indent=2)
+
+@dataclass
+class TranscriptsReportAggregatorTermBlockRecord:
+    """Analytical Report Aggregator record for TermBlock in Transcripts (TRN)."""
+    term_block_id: str
+    transcripts_reag_stage: str = "VERIFIED"
+    quality_pts_reag: float = 9.9
+    trn_reag_term_b_tags: List[str] = field(default_factory=lambda: ["TRN", "reag", "term_block"])
+    trn_reag_term_b_meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_term_block_score_reag(self, weight: float = 1.72) -> float:
+        """Evaluate reag weighted quality_pts score for TermBlock."""
+        trn_reag_term_b_raw = (self.quality_pts_reag * weight) + 2.9
+        trn_reag_term_b_clamped = max(7.0, min(174.0, trn_reag_term_b_raw))
+        return round(trn_reag_term_b_clamped, 4)
+
+    def validate_term_block_bounds_reag(self) -> Tuple[bool, List[str]]:
+        """Verify TermBlock report_aggregator invariants and quality_pts bounds [7.0, 174.0]."""
+        trn_reag_term_b_issues: List[str] = []
+        if not self.term_block_id:
+            trn_reag_term_b_issues.append("TRN-reag-02: missing term_block_id")
+        if self.quality_pts_reag < 7.0 or self.quality_pts_reag > 174.0:
+            trn_reag_term_b_issues.append(f"TRN-reag-02: quality_pts={self.quality_pts_reag} outside [7.0, 174.0]")
+        if self.transcripts_reag_stage not in TRN_REPORT_AGGREGATOR_STATES:
+            trn_reag_term_b_issues.append(f"TRN-reag-02: invalid stage {self.transcripts_reag_stage}")
+        return len(trn_reag_term_b_issues) == 0, trn_reag_term_b_issues
+
+
+class TranscriptsReportAggregatorTermBlockProcessor:
+    """Analytical Report Aggregator processor for TermBlock within Transcripts (TRN)."""
+
+    TRN_TERM_BLOCK_LIMIT = 174
+    TRN_TERM_BLOCK_FACTOR = 1.72
+
+    def __init__(self):
+        self._trn_reag_term_b_registry: Dict[str, TranscriptsReportAggregatorTermBlockRecord] = {}
+        self._trn_reag_term_b_audit: List[str] = []
+
+    def upsert_term_block_reag(self, rec_id: str, value: float, stage: str = "VERIFIED") -> TranscriptsReportAggregatorTermBlockRecord:
+        """Create or update TermBlock record with quality_pts in report_aggregator."""
+        trn_reag_term_b_rec = TranscriptsReportAggregatorTermBlockRecord(
+            term_block_id=rec_id,
+            transcripts_reag_stage=stage,
+            quality_pts_reag=float(value),
+        )
+        self._trn_reag_term_b_registry[rec_id] = trn_reag_term_b_rec
+        self._trn_reag_term_b_audit.append(f"TRN:reag:TermBlock:{rec_id}={value:.2f}")
+        return trn_reag_term_b_rec
+
+    def quantiles_term_block_band(self, trn_reag_term_b_values: List[float]) -> Dict[str, Any]:
+        """Compute P25/P50/P90 quantile bands for TermBlock quality_pts."""
+        if not trn_reag_term_b_values:
+            return {"entity": "TermBlock", "mode": "quantile_reag", "p25": 0.0, "p50": 0.0, "p90": 0.0}
+        trn_reag_term_b_sorted = sorted(round(v * self.TRN_TERM_BLOCK_FACTOR + 2.9, 4) for v in trn_reag_term_b_values)
+        trn_reag_term_b_k = len(trn_reag_term_b_sorted) - 1
+        trn_reag_term_b_p25 = trn_reag_term_b_sorted[int(0.25 * trn_reag_term_b_k)]
+        trn_reag_term_b_p50 = trn_reag_term_b_sorted[int(0.50 * trn_reag_term_b_k)]
+        trn_reag_term_b_p90 = trn_reag_term_b_sorted[int(0.90 * trn_reag_term_b_k)]
+        return {
+            "entity": "TermBlock",
+            "metric": "quality_pts",
+            "p25": trn_reag_term_b_p25,
+            "p50": trn_reag_term_b_p50,
+            "p90": trn_reag_term_b_p90,
+        }
+
+    def filter_term_block_above_reag(self, min_quality_pts: float = 10.5) -> List[TranscriptsReportAggregatorTermBlockRecord]:
+        """Return TermBlock records in report_aggregator where quality_pts_reag >= threshold."""
+        return [r for r in self._trn_reag_term_b_registry.values() if r.quality_pts_reag >= min_quality_pts]
+
+    def export_term_block_snapshot_reag(self) -> str:
+        """Serialize TermBlock report_aggregator registry state as JSON snapshot."""
+        trn_reag_term_b_rows = [
+            {
+                "id": r.term_block_id,
+                "stage": r.transcripts_reag_stage,
+                "quality_pts": r.quality_pts_reag,
+                "score": r.compute_term_block_score_reag(),
+            }
+            for r in self._trn_reag_term_b_registry.values()
+        ]
+        return json.dumps({"domain": "transcripts", "module": "report_aggregator", "entity": "TermBlock", "rows": trn_reag_term_b_rows}, indent=2)
+
+@dataclass
+class TranscriptsReportAggregatorGpaAccumulatorRecord:
+    """Analytical Report Aggregator record for GpaAccumulator in Transcripts (TRN)."""
+    gpa_accumulator_id: str
+    transcripts_reag_stage: str = "SEALED"
+    cum_gpa_reag: float = 18.1
+    trn_reag_gpa_ac_tags: List[str] = field(default_factory=lambda: ["TRN", "reag", "gpa_accumulator"])
+    trn_reag_gpa_ac_meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_gpa_accumulator_score_reag(self, weight: float = 1.04) -> float:
+        """Evaluate reag weighted cum_gpa score for GpaAccumulator."""
+        trn_reag_gpa_ac_raw = (self.cum_gpa_reag * weight) + 0.1
+        trn_reag_gpa_ac_clamped = max(18.0, min(53.0, trn_reag_gpa_ac_raw))
+        return round(trn_reag_gpa_ac_clamped, 4)
+
+    def validate_gpa_accumulator_bounds_reag(self) -> Tuple[bool, List[str]]:
+        """Verify GpaAccumulator report_aggregator invariants and cum_gpa bounds [18.0, 53.0]."""
+        trn_reag_gpa_ac_issues: List[str] = []
+        if not self.gpa_accumulator_id:
+            trn_reag_gpa_ac_issues.append("TRN-reag-03: missing gpa_accumulator_id")
+        if self.cum_gpa_reag < 18.0 or self.cum_gpa_reag > 53.0:
+            trn_reag_gpa_ac_issues.append(f"TRN-reag-03: cum_gpa={self.cum_gpa_reag} outside [18.0, 53.0]")
+        if self.transcripts_reag_stage not in TRN_REPORT_AGGREGATOR_STATES:
+            trn_reag_gpa_ac_issues.append(f"TRN-reag-03: invalid stage {self.transcripts_reag_stage}")
+        return len(trn_reag_gpa_ac_issues) == 0, trn_reag_gpa_ac_issues
+
+
+class TranscriptsReportAggregatorGpaAccumulatorProcessor:
+    """Analytical Report Aggregator processor for GpaAccumulator within Transcripts (TRN)."""
+
+    TRN_GPA_ACCUMULATOR_LIMIT = 53
+    TRN_GPA_ACCUMULATOR_FACTOR = 1.04
+
+    def __init__(self):
+        self._trn_reag_gpa_ac_registry: Dict[str, TranscriptsReportAggregatorGpaAccumulatorRecord] = {}
+        self._trn_reag_gpa_ac_audit: List[str] = []
+
+    def upsert_gpa_accumulator_reag(self, rec_id: str, value: float, stage: str = "SEALED") -> TranscriptsReportAggregatorGpaAccumulatorRecord:
+        """Create or update GpaAccumulator record with cum_gpa in report_aggregator."""
+        trn_reag_gpa_ac_rec = TranscriptsReportAggregatorGpaAccumulatorRecord(
+            gpa_accumulator_id=rec_id,
+            transcripts_reag_stage=stage,
+            cum_gpa_reag=float(value),
+        )
+        self._trn_reag_gpa_ac_registry[rec_id] = trn_reag_gpa_ac_rec
+        self._trn_reag_gpa_ac_audit.append(f"TRN:reag:GpaAccumulator:{rec_id}={value:.2f}")
+        return trn_reag_gpa_ac_rec
+
+    def audit_gpa_accumulator_drift(self, trn_reag_gpa_ac_obs: List[float]) -> Dict[str, Any]:
+        """Evaluate GpaAccumulator threshold drift and integrity digest."""
+        trn_reag_gpa_ac_breaches = [x for x in trn_reag_gpa_ac_obs if x < 18.0 or x > 53.0]
+        trn_reag_gpa_ac_digest_src = f"TRN:reag:GpaAccumulator:{len(trn_reag_gpa_ac_obs)}:{len(trn_reag_gpa_ac_breaches)}"
+        trn_reag_gpa_ac_digest = hashlib.sha256(trn_reag_gpa_ac_digest_src.encode("utf-8")).hexdigest()[:16]
+        trn_reag_gpa_ac_ratio = round(len(trn_reag_gpa_ac_breaches) / float(len(trn_reag_gpa_ac_obs)), 4) if trn_reag_gpa_ac_obs else 0.0
+        return {
+            "entity": "GpaAccumulator",
+            "total": len(trn_reag_gpa_ac_obs),
+            "breaches": len(trn_reag_gpa_ac_breaches),
+            "breach_ratio": trn_reag_gpa_ac_ratio,
+            "digest": trn_reag_gpa_ac_digest,
+        }
+
+    def filter_gpa_accumulator_above_reag(self, min_cum_gpa: float = 25.0) -> List[TranscriptsReportAggregatorGpaAccumulatorRecord]:
+        """Return GpaAccumulator records in report_aggregator where cum_gpa_reag >= threshold."""
+        return [r for r in self._trn_reag_gpa_ac_registry.values() if r.cum_gpa_reag >= min_cum_gpa]
+
+    def export_gpa_accumulator_snapshot_reag(self) -> str:
+        """Serialize GpaAccumulator report_aggregator registry state as JSON snapshot."""
+        trn_reag_gpa_ac_rows = [
+            {
+                "id": r.gpa_accumulator_id,
+                "stage": r.transcripts_reag_stage,
+                "cum_gpa": r.cum_gpa_reag,
+                "score": r.compute_gpa_accumulator_score_reag(),
+            }
+            for r in self._trn_reag_gpa_ac_registry.values()
+        ]
+        return json.dumps({"domain": "transcripts", "module": "report_aggregator", "entity": "GpaAccumulator", "rows": trn_reag_gpa_ac_rows}, indent=2)
+
+@dataclass
+class TranscriptsReportAggregatorCryptSealRecord:
+    """Analytical Report Aggregator record for CryptSeal in Transcripts (TRN)."""
+    crypt_seal_id: str
+    transcripts_reag_stage: str = "ISSUED"
+    seal_entropy_reag: float = 6.0
+    trn_reag_crypt__tags: List[str] = field(default_factory=lambda: ["TRN", "reag", "crypt_seal"])
+    trn_reag_crypt__meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_crypt_seal_score_reag(self, weight: float = 1.21) -> float:
+        """Evaluate reag weighted seal_entropy score for CryptSeal."""
+        trn_reag_crypt__raw = (self.seal_entropy_reag * weight) + 2.0
+        trn_reag_crypt__clamped = max(4.0, min(82.0, trn_reag_crypt__raw))
+        return round(trn_reag_crypt__clamped, 4)
+
+    def validate_crypt_seal_bounds_reag(self) -> Tuple[bool, List[str]]:
+        """Verify CryptSeal report_aggregator invariants and seal_entropy bounds [4.0, 82.0]."""
+        trn_reag_crypt__issues: List[str] = []
+        if not self.crypt_seal_id:
+            trn_reag_crypt__issues.append("TRN-reag-04: missing crypt_seal_id")
+        if self.seal_entropy_reag < 4.0 or self.seal_entropy_reag > 82.0:
+            trn_reag_crypt__issues.append(f"TRN-reag-04: seal_entropy={self.seal_entropy_reag} outside [4.0, 82.0]")
+        if self.transcripts_reag_stage not in TRN_REPORT_AGGREGATOR_STATES:
+            trn_reag_crypt__issues.append(f"TRN-reag-04: invalid stage {self.transcripts_reag_stage}")
+        return len(trn_reag_crypt__issues) == 0, trn_reag_crypt__issues
+
+
+class TranscriptsReportAggregatorCryptSealProcessor:
+    """Analytical Report Aggregator processor for CryptSeal within Transcripts (TRN)."""
+
+    TRN_CRYPT_SEAL_LIMIT = 82
+    TRN_CRYPT_SEAL_FACTOR = 1.21
+
+    def __init__(self):
+        self._trn_reag_crypt__registry: Dict[str, TranscriptsReportAggregatorCryptSealRecord] = {}
+        self._trn_reag_crypt__audit: List[str] = []
+
+    def upsert_crypt_seal_reag(self, rec_id: str, value: float, stage: str = "ISSUED") -> TranscriptsReportAggregatorCryptSealRecord:
+        """Create or update CryptSeal record with seal_entropy in report_aggregator."""
+        trn_reag_crypt__rec = TranscriptsReportAggregatorCryptSealRecord(
+            crypt_seal_id=rec_id,
+            transcripts_reag_stage=stage,
+            seal_entropy_reag=float(value),
+        )
+        self._trn_reag_crypt__registry[rec_id] = trn_reag_crypt__rec
+        self._trn_reag_crypt__audit.append(f"TRN:reag:CryptSeal:{rec_id}={value:.2f}")
+        return trn_reag_crypt__rec
+
+    def entropy_crypt_seal_buckets(self, trn_reag_crypt__points: List[float], bins: int = 7) -> Dict[str, Any]:
+        """Compute Shannon entropy across 7 histogram buckets for CryptSeal."""
+        if not trn_reag_crypt__points:
+            return {"entity": "CryptSeal", "mode": "entropy_reag", "entropy": 0.0, "bins": bins}
+        trn_reag_crypt__lo, trn_reag_crypt__hi = min(trn_reag_crypt__points), max(trn_reag_crypt__points)
+        trn_reag_crypt__span = (trn_reag_crypt__hi - trn_reag_crypt__lo) or 1.0
+        trn_reag_crypt__hist = [0] * bins
+        for trn_reag_crypt__p in trn_reag_crypt__points:
+            trn_reag_crypt__bi = min(bins - 1, int(((trn_reag_crypt__p - trn_reag_crypt__lo) / trn_reag_crypt__span) * bins))
+            trn_reag_crypt__hist[trn_reag_crypt__bi] += 1
+        trn_reag_crypt__tot = float(len(trn_reag_crypt__points))
+        trn_reag_crypt__ent = -sum((c / trn_reag_crypt__tot) * math.log2(c / trn_reag_crypt__tot) for c in trn_reag_crypt__hist if c > 0)
+        return {
+            "entity": "CryptSeal",
+            "bins": trn_reag_crypt__hist,
+            "entropy": round(trn_reag_crypt__ent, 4),
+        }
+
+    def filter_crypt_seal_above_reag(self, min_seal_entropy: float = 14.5) -> List[TranscriptsReportAggregatorCryptSealRecord]:
+        """Return CryptSeal records in report_aggregator where seal_entropy_reag >= threshold."""
+        return [r for r in self._trn_reag_crypt__registry.values() if r.seal_entropy_reag >= min_seal_entropy]
+
+    def export_crypt_seal_snapshot_reag(self) -> str:
+        """Serialize CryptSeal report_aggregator registry state as JSON snapshot."""
+        trn_reag_crypt__rows = [
+            {
+                "id": r.crypt_seal_id,
+                "stage": r.transcripts_reag_stage,
+                "seal_entropy": r.seal_entropy_reag,
+                "score": r.compute_crypt_seal_score_reag(),
+            }
+            for r in self._trn_reag_crypt__registry.values()
+        ]
+        return json.dumps({"domain": "transcripts", "module": "report_aggregator", "entity": "CryptSeal", "rows": trn_reag_crypt__rows}, indent=2)
+
+@dataclass
+class TranscriptsReportAggregatorRegistrarSignRecord:
+    """Analytical Report Aggregator record for RegistrarSign in Transcripts (TRN)."""
+    registrar_sign_id: str
+    transcripts_reag_stage: str = "COMPILED"
+    total_credits_reag: float = 18.9
+    trn_reag_regist_tags: List[str] = field(default_factory=lambda: ["TRN", "reag", "registrar_sign"])
+    trn_reag_regist_meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_registrar_sign_score_reag(self, weight: float = 1.38) -> float:
+        """Evaluate reag weighted total_credits score for RegistrarSign."""
+        trn_reag_regist_raw = (self.total_credits_reag * weight) + 3.9
+        trn_reag_regist_clamped = max(15.0, min(111.0, trn_reag_regist_raw))
+        return round(trn_reag_regist_clamped, 4)
+
+    def validate_registrar_sign_bounds_reag(self) -> Tuple[bool, List[str]]:
+        """Verify RegistrarSign report_aggregator invariants and total_credits bounds [15.0, 111.0]."""
+        trn_reag_regist_issues: List[str] = []
+        if not self.registrar_sign_id:
+            trn_reag_regist_issues.append("TRN-reag-05: missing registrar_sign_id")
+        if self.total_credits_reag < 15.0 or self.total_credits_reag > 111.0:
+            trn_reag_regist_issues.append(f"TRN-reag-05: total_credits={self.total_credits_reag} outside [15.0, 111.0]")
+        if self.transcripts_reag_stage not in TRN_REPORT_AGGREGATOR_STATES:
+            trn_reag_regist_issues.append(f"TRN-reag-05: invalid stage {self.transcripts_reag_stage}")
+        return len(trn_reag_regist_issues) == 0, trn_reag_regist_issues
+
+
+class TranscriptsReportAggregatorRegistrarSignProcessor:
+    """Analytical Report Aggregator processor for RegistrarSign within Transcripts (TRN)."""
+
+    TRN_REGISTRAR_SIGN_LIMIT = 111
+    TRN_REGISTRAR_SIGN_FACTOR = 1.38
+
+    def __init__(self):
+        self._trn_reag_regist_registry: Dict[str, TranscriptsReportAggregatorRegistrarSignRecord] = {}
+        self._trn_reag_regist_audit: List[str] = []
+
+    def upsert_registrar_sign_reag(self, rec_id: str, value: float, stage: str = "COMPILED") -> TranscriptsReportAggregatorRegistrarSignRecord:
+        """Create or update RegistrarSign record with total_credits in report_aggregator."""
+        trn_reag_regist_rec = TranscriptsReportAggregatorRegistrarSignRecord(
+            registrar_sign_id=rec_id,
+            transcripts_reag_stage=stage,
+            total_credits_reag=float(value),
+        )
+        self._trn_reag_regist_registry[rec_id] = trn_reag_regist_rec
+        self._trn_reag_regist_audit.append(f"TRN:reag:RegistrarSign:{rec_id}={value:.2f}")
+        return trn_reag_regist_rec
+
+    def evaluate_registrar_sign_cohort(self, trn_reag_regist_samples: List[float]) -> Dict[str, Any]:
+        """Compute RegistrarSign cohort dispersion and z-score outlier count."""
+        if not trn_reag_regist_samples:
+            return {"entity": "RegistrarSign", "mode": "zscore_reag", "count": 0, "mean": 0.0, "outliers": 0}
+        trn_reag_regist_scaled = [round((v * self.TRN_REGISTRAR_SIGN_FACTOR) + 3.9, 4) for v in trn_reag_regist_samples]
+        trn_reag_regist_n = len(trn_reag_regist_scaled)
+        trn_reag_regist_mean = sum(trn_reag_regist_scaled) / float(trn_reag_regist_n)
+        trn_reag_regist_var = sum((x - trn_reag_regist_mean) ** 2 for x in trn_reag_regist_scaled) / float(trn_reag_regist_n)
+        trn_reag_regist_std = math.sqrt(trn_reag_regist_var) or 1e-6
+        trn_reag_regist_outliers = sum(1 for x in trn_reag_regist_scaled if abs(x - trn_reag_regist_mean) > 2.0 * trn_reag_regist_std)
+        return {
+            "entity": "RegistrarSign",
+            "metric": "total_credits",
+            "count": trn_reag_regist_n,
+            "mean": round(trn_reag_regist_mean, 4),
+            "std_dev": round(trn_reag_regist_std, 4),
+            "outliers": trn_reag_regist_outliers,
+        }
+
+    def filter_registrar_sign_above_reag(self, min_total_credits: float = 29.0) -> List[TranscriptsReportAggregatorRegistrarSignRecord]:
+        """Return RegistrarSign records in report_aggregator where total_credits_reag >= threshold."""
+        return [r for r in self._trn_reag_regist_registry.values() if r.total_credits_reag >= min_total_credits]
+
+    def export_registrar_sign_snapshot_reag(self) -> str:
+        """Serialize RegistrarSign report_aggregator registry state as JSON snapshot."""
+        trn_reag_regist_rows = [
+            {
+                "id": r.registrar_sign_id,
+                "stage": r.transcripts_reag_stage,
+                "total_credits": r.total_credits_reag,
+                "score": r.compute_registrar_sign_score_reag(),
+            }
+            for r in self._trn_reag_regist_registry.values()
+        ]
+        return json.dumps({"domain": "transcripts", "module": "report_aggregator", "entity": "RegistrarSign", "rows": trn_reag_regist_rows}, indent=2)
+
+@dataclass
+class TranscriptsReportAggregatorAuditCopyRecord:
+    """Analytical Report Aggregator record for AuditCopy in Transcripts (TRN)."""
+    audit_copy_id: str
+    transcripts_reag_stage: str = "VERIFIED"
+    quality_pts_reag: float = 2.1
+    trn_reag_audit__tags: List[str] = field(default_factory=lambda: ["TRN", "reag", "audit_copy"])
+    trn_reag_audit__meta: Dict[str, Any] = field(default_factory=dict)
+
+    def compute_audit_copy_score_reag(self, weight: float = 1.55) -> float:
+        """Evaluate reag weighted quality_pts score for AuditCopy."""
+        trn_reag_audit__raw = (self.quality_pts_reag * weight) + 1.1
+        trn_reag_audit__clamped = max(1.0, min(140.0, trn_reag_audit__raw))
+        return round(trn_reag_audit__clamped, 4)
+
+    def validate_audit_copy_bounds_reag(self) -> Tuple[bool, List[str]]:
+        """Verify AuditCopy report_aggregator invariants and quality_pts bounds [1.0, 140.0]."""
+        trn_reag_audit__issues: List[str] = []
+        if not self.audit_copy_id:
+            trn_reag_audit__issues.append("TRN-reag-06: missing audit_copy_id")
+        if self.quality_pts_reag < 1.0 or self.quality_pts_reag > 140.0:
+            trn_reag_audit__issues.append(f"TRN-reag-06: quality_pts={self.quality_pts_reag} outside [1.0, 140.0]")
+        if self.transcripts_reag_stage not in TRN_REPORT_AGGREGATOR_STATES:
+            trn_reag_audit__issues.append(f"TRN-reag-06: invalid stage {self.transcripts_reag_stage}")
+        return len(trn_reag_audit__issues) == 0, trn_reag_audit__issues
+
+
+class TranscriptsReportAggregatorAuditCopyProcessor:
+    """Analytical Report Aggregator processor for AuditCopy within Transcripts (TRN)."""
+
+    TRN_AUDIT_COPY_LIMIT = 140
+    TRN_AUDIT_COPY_FACTOR = 1.55
+
+    def __init__(self):
+        self._trn_reag_audit__registry: Dict[str, TranscriptsReportAggregatorAuditCopyRecord] = {}
+        self._trn_reag_audit__audit: List[str] = []
+
+    def upsert_audit_copy_reag(self, rec_id: str, value: float, stage: str = "VERIFIED") -> TranscriptsReportAggregatorAuditCopyRecord:
+        """Create or update AuditCopy record with quality_pts in report_aggregator."""
+        trn_reag_audit__rec = TranscriptsReportAggregatorAuditCopyRecord(
+            audit_copy_id=rec_id,
+            transcripts_reag_stage=stage,
+            quality_pts_reag=float(value),
+        )
+        self._trn_reag_audit__registry[rec_id] = trn_reag_audit__rec
+        self._trn_reag_audit__audit.append(f"TRN:reag:AuditCopy:{rec_id}={value:.2f}")
+        return trn_reag_audit__rec
+
+    def smooth_audit_copy_series(self, trn_reag_audit__series: List[float], alpha: float = 0.55) -> Dict[str, Any]:
+        """Apply exponential smoothing over AuditCopy quality_pts time series."""
+        if not trn_reag_audit__series:
+            return {"entity": "AuditCopy", "mode": "ema_reag", "ema": 0.0, "slope": 0.0}
+        trn_reag_audit__ema = trn_reag_audit__series[0] * self.TRN_AUDIT_COPY_FACTOR
+        trn_reag_audit__prev = trn_reag_audit__ema
+        for trn_reag_audit__pt in trn_reag_audit__series[1:]:
+            trn_reag_audit__prev = trn_reag_audit__ema
+            trn_reag_audit__adj = (trn_reag_audit__pt * self.TRN_AUDIT_COPY_FACTOR) + 1.1
+            trn_reag_audit__ema = (alpha * trn_reag_audit__adj) + ((1.0 - alpha) * trn_reag_audit__ema)
+        return {
+            "entity": "AuditCopy",
+            "metric": "quality_pts",
+            "ema": round(trn_reag_audit__ema, 4),
+            "slope": round(trn_reag_audit__ema - trn_reag_audit__prev, 4),
+        }
+
+    def filter_audit_copy_above_reag(self, min_quality_pts: float = 18.5) -> List[TranscriptsReportAggregatorAuditCopyRecord]:
+        """Return AuditCopy records in report_aggregator where quality_pts_reag >= threshold."""
+        return [r for r in self._trn_reag_audit__registry.values() if r.quality_pts_reag >= min_quality_pts]
+
+    def export_audit_copy_snapshot_reag(self) -> str:
+        """Serialize AuditCopy report_aggregator registry state as JSON snapshot."""
+        trn_reag_audit__rows = [
+            {
+                "id": r.audit_copy_id,
+                "stage": r.transcripts_reag_stage,
+                "quality_pts": r.quality_pts_reag,
+                "score": r.compute_audit_copy_score_reag(),
+            }
+            for r in self._trn_reag_audit__registry.values()
+        ]
+        return json.dumps({"domain": "transcripts", "module": "report_aggregator", "entity": "AuditCopy", "rows": trn_reag_audit__rows}, indent=2)
